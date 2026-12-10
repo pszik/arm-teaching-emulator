@@ -108,7 +108,21 @@ pub struct Instr {
 pub enum Operand {
     Imm(u32),
     Reg(Reg),
-    ShiftReg(Reg, ()),
+    RegShift(Reg, Shift),
+}
+
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub enum Shift {
+    lsl(ShiftSize),
+    lsr(ShiftSize),
+    asr(ShiftSize),
+    ror(ShiftSize),
+}
+
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub enum ShiftSize {
+    Imm(u8),
+    Reg(Reg),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

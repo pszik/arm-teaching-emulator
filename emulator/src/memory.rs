@@ -10,11 +10,13 @@ impl<const MEMSIZE: usize> Memory<MEMSIZE> {
         }
     }
 
+    #[inline]
     pub fn read_byte(&self, addr: usize) -> u8 {
         assert!(addr < MEMSIZE, "address out of range");
         self.bytes[addr]
     }
 
+    #[inline]
     pub fn write_byte(&mut self, addr: usize, byte: u8) {
         assert!(addr < MEMSIZE, "address out of range");
         self.bytes[addr] = byte
