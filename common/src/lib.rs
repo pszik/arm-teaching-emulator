@@ -19,6 +19,31 @@ pub enum Reg {
     r15,
 }
 
+impl TryFrom<u32> for Reg {
+    type Error = ();
+    fn try_from(value: u32) -> Result<Self, Self::Error> {
+        match value {
+            0 => Ok(Reg::r0),
+            1 => Ok(Reg::r1),
+            2 => Ok(Reg::r2),
+            3 => Ok(Reg::r3),
+            4 => Ok(Reg::r4),
+            5 => Ok(Reg::r5),
+            6 => Ok(Reg::r6),
+            7 => Ok(Reg::r7),
+            8 => Ok(Reg::r8),
+            9 => Ok(Reg::r9),
+            10 => Ok(Reg::r10),
+            11 => Ok(Reg::r11),
+            12 => Ok(Reg::r12),
+            13 => Ok(Reg::r13),
+            14 => Ok(Reg::r14),
+            15 => Ok(Reg::r15),
+            _ => Err(()),
+        }
+    }
+}
+
 impl Reg {
     /// Frame pointer
     pub const fp: Reg = Reg::r11;
@@ -46,6 +71,7 @@ pub enum CondCode {
     pl,
     vs,
     vc,
+    al,
 }
 
 impl CondCode {
@@ -100,7 +126,7 @@ pub enum BlockOp {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Instr {
-    pub cc: Option<CondCode>,
+    pub cc: CondCode,
     pub op: Op,
 }
 
@@ -123,6 +149,14 @@ pub enum Shift {
 pub enum ShiftSize {
     Imm(u8),
     Reg(Reg),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Address {
+    Label(String),
+    Imm { base: Reg, offset: Operand },
+    PreIndex { base: Reg, offset: Operand },
+    PostIndex { base: Reg, offset: Operand },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -155,7 +189,7 @@ pub enum Op {
     Mem {
         op: MemOp,
         rd: Reg,
-        addr: (),
+        addr: Address,
     },
     Block {
         op: BlockOp,
@@ -165,6 +199,6 @@ pub enum Op {
     },
     Branch {
         link: bool,
-        target: (),
+        target: u32,
     },
 }

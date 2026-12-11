@@ -68,11 +68,12 @@ impl Cpu {
             CondCode::pl => !self.flags.n,
             CondCode::vs => self.flags.v,
             CondCode::vc => !self.flags.v,
+            CondCode::al => true,
         }
     }
 
     pub fn execute(&mut self, instr: Instr) {
-        if instr.cc.is_some_and(|cond| !self.is_cond_met(cond)) {
+        if !self.is_cond_met(instr.cc) {
             return;
         }
 
@@ -80,6 +81,7 @@ impl Cpu {
             Op::DataAlu { op, s, rd, rn, op2 } => self.execute_alu_op(op, s, rd, rn, op2),
             Op::DataMov { op, s, rd, op2 } => self.execute_mov_op(op, s, rd, op2),
             Op::DataCmp { op, rn, op2 } => self.execute_cmp_op(op, rn, op2),
+            Op::Branch { link, target } => self.execute_branch_op(target, link),
             _ => todo!(),
         }
     }
@@ -139,5 +141,14 @@ impl Cpu {
         if let Some(overflow) = overflow {
             self.flags.v = overflow;
         }
+    }
+
+    fn execute_branch_op(&mut self, target: u32, link: bool) {
+        if link {
+            self.registers[Reg::lr as usize] = self.registers[Reg::pc as usize];
+        }
+        let offset = (target as i32) << 2;
+        let old_pc = self.registers[Reg::pc as usize];
+        self.registers[Reg::pc as usize] = old_pc.overflowing_add_signed(offset).0;
     }
 }
