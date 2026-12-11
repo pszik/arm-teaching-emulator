@@ -139,8 +139,16 @@ pub enum MemOp {
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum BlockOp {
-    stmfd,
-    ldmfd,
+    ldm,
+    stm,
+}
+
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub enum BlockMode {
+    ed,
+    fd,
+    ea,
+    fa,
 }
 
 /// A complete ARM32 instruction.
@@ -235,6 +243,7 @@ pub enum Op {
     /// Block data transfer instructions.
     Block {
         op: BlockOp,
+        mode: BlockMode,
         rn: Reg,
         reg_list: Vec<Reg>,
         write_back: bool,

@@ -127,18 +127,33 @@ fn decode_block(code: u32) -> Op {
     let rn = Reg::try_from(bits!(code, 19:16)).expect("4 bits must map to a register");
 
     let reg_list_bits = bits!(code, 15:0);
-    let reg_list = (0..15)
+    let reg_list = (0..=15)
         .filter(|i| bits!(reg_list_bits, i) == 1)
         .map(|i| Reg::try_from(i).expect("integer 0..15 must map to a register"))
         .collect();
 
-    let load = bits!(code, 20) == 1;
-    let write_back = bits!(code, 21) == 1;
+    let l = bits!(code, 20) << 2;
+    let p = bits!(code, 24) << 1;
+    let u = bits!(code, 23);
+
+    // Table 4-6
+    let (op, mode) = match l | p | u {
+        0b111 => (BlockOp::ldm, BlockMode::ed),
+        0b101 => (BlockOp::ldm, BlockMode::fd),
+        0b110 => (BlockOp::ldm, BlockMode::ea),
+        0b100 => (BlockOp::ldm, BlockMode::fa),
+        0b011 => (BlockOp::stm, BlockMode::fa),
+        0b001 => (BlockOp::stm, BlockMode::ea),
+        0b010 => (BlockOp::stm, BlockMode::fd),
+        0b000 => (BlockOp::stm, BlockMode::ed),
+        _ => panic!("3 bits only have 8 possibilities"),
+    };
 
     Op::Block {
-        op: if load { BlockOp::ldmfd } else { BlockOp::stmfd },
+        op,
+        mode,
         rn,
         reg_list,
-        write_back,
+        write_back: bits!(code, 21) == 1,
     }
 }
