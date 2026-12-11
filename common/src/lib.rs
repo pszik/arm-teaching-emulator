@@ -142,7 +142,6 @@ pub enum Op {
     },
     DataCmp {
         op: DataCmpOp,
-        s: bool,
         rn: Reg,
         op2: Operand,
     },
