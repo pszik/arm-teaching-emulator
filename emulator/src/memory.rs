@@ -76,3 +76,44 @@ impl<const MEMSIZE: usize> Memory<MEMSIZE> {
         self.bytes[addr + 3] = ((word & 0xff000000) >> 24) as u8;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rstest::*;
+
+    #[fixture]
+    fn memory() -> Memory<32> {
+        let mut bytes = [0u8; 32];
+        for i in 0..32 {
+            bytes[i] = i as u8;
+        }
+        Memory {
+            bytes: Box::new(bytes),
+        }
+    }
+
+    #[rstest]
+    fn test_read_byte(memory: Memory<32>) {
+        let byte = memory.read_byte(4);
+        assert_eq!(4, byte);
+    }
+
+    #[rstest]
+    fn test_read_word(memory: Memory<32>) {
+        let word = memory.read_word(4);
+        assert_eq!(0x07060504, word);
+    }
+
+    #[rstest]
+    fn test_write_byte(mut memory: Memory<32>) {
+        memory.write_byte(2, 0xab);
+        assert_eq!(0xab, memory.read_byte(2));
+    }
+
+    #[rstest]
+    fn test_write_word(mut memory: Memory<32>) {
+        memory.write_word(2, 0xaabbccdd);
+        assert_eq!(0xaabbccdd, memory.read_word(2));
+    }
+}
