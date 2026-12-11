@@ -26,6 +26,8 @@ pub fn decode(code: u32) -> Option<Instr> {
                 todo!()
             }
         }
+        0b010 | 0b011 => decode_memory(code),
+        0b100 => decode_block(code),
         0b101 => decode_branch(code),
         _ => todo!(),
     };
@@ -72,5 +74,71 @@ fn decode_multiply(code: u32) -> Op {
         rm,
         rs,
         rn: if a { Some(rn) } else { None },
+    }
+}
+
+fn decode_memory(code: u32) -> Op {
+    let rd = Reg::try_from(bits!(code, 15:12)).expect("4 bits must map to a register");
+    let rn = Reg::try_from(bits!(code, 19:16)).expect("4 bits must map to a register");
+
+    let load = bits!(code, 20) == 1;
+    let byte = bits!(code, 22) == 1;
+    let op = match (load, byte) {
+        (true, true) => MemOp::ldrb,
+        (true, false) => MemOp::ldr,
+        (false, true) => MemOp::strb,
+        (false, false) => MemOp::str,
+    };
+
+    let write_back = bits!(code, 21) == 1;
+    let add_offset = bits!(code, 23) == 1;
+    let addr = if bits!(code, 25) == 0 {
+        // immediate offset
+        let mut offset = bits!(code, 11:0);
+        if !add_offset {
+            offset = !offset;
+        }
+
+        Address::Imm {
+            base: rn,
+            offset: Operand::Imm(offset),
+        }
+    } else {
+        // register offset
+        let rm = Reg::try_from(bits!(code, 3:0)).expect("4 bits must map to a register");
+        let shift_size = bits!(code, 11:7) as u8;
+        let shift = match bits!(code, 6:5) {
+            0 => Shift::lsl(ShiftSize::Imm(shift_size)),
+            1 => Shift::lsr(ShiftSize::Imm(shift_size)),
+            2 => Shift::asr(ShiftSize::Imm(shift_size)),
+            3 => Shift::ror(ShiftSize::Imm(shift_size)),
+            _ => panic!("2 bits can only take values 0..3"),
+        };
+        Address::Imm {
+            base: rn,
+            offset: Operand::RegShift(rm, shift),
+        }
+    };
+
+    Op::Mem { op, rd, addr }
+}
+
+fn decode_block(code: u32) -> Op {
+    let rn = Reg::try_from(bits!(code, 19:16)).expect("4 bits must map to a register");
+
+    let reg_list_bits = bits!(code, 15:0);
+    let reg_list = (0..15)
+        .filter(|i| bits!(reg_list_bits, i) == 1)
+        .map(|i| Reg::try_from(i).expect("integer 0..15 must map to a register"))
+        .collect();
+
+    let load = bits!(code, 20) == 1;
+    let write_back = bits!(code, 21) == 1;
+
+    Op::Block {
+        op: if load { BlockOp::ldmfd } else { BlockOp::stmfd },
+        rn,
+        reg_list,
+        write_back,
     }
 }
