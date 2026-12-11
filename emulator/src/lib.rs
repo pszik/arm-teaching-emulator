@@ -17,7 +17,6 @@
 
 pub mod cpu;
 pub mod decoder;
-mod macros;
 pub mod memory;
 
 use common::{errors::EmuResult, *};

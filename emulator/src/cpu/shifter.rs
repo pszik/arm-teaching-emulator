@@ -11,7 +11,7 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
-use crate::bits;
+use common::bits::ExtractBits;
 
 /// Logically shift the value `n` left by `size` places.
 ///
@@ -27,7 +27,7 @@ pub fn lsl(n: u32, size: u8) -> (u32, bool) {
         return (n, false);
     }
 
-    let carry = bits!(n, 31 - size) == 1;
+    let carry = n.bit(32 - size as u32) == 1;
     let out = n << size;
     (out, carry)
 }
@@ -43,10 +43,10 @@ pub fn lsl(n: u32, size: u8) -> (u32, bool) {
 /// ```
 pub fn lsr(n: u32, size: u8) -> (u32, bool) {
     if size == 0 {
-        return (0, bits!(n, 31) == 1);
+        return (0, n.bit(31) == 1);
     }
 
-    let carry = bits!(n, size - 1) == 1;
+    let carry = n.bit(size as u32 - 1) == 1;
     let out = n >> size;
     (out, carry)
 }
@@ -64,7 +64,7 @@ pub fn lsr(n: u32, size: u8) -> (u32, bool) {
 /// ```
 pub fn asr(n: u32, size: u8) -> (u32, bool) {
     if size == 0 {
-        let carry = bits!(n, 31) == 1;
+        let carry = n.bit(31) == 1;
         return if carry {
             (0xffffffff, true)
         } else {
@@ -72,7 +72,7 @@ pub fn asr(n: u32, size: u8) -> (u32, bool) {
         };
     }
 
-    let carry = bits!(n, size - 1) == 1;
+    let carry = n.bit(size as u32 - 1) == 1;
     let out = (n as i32) >> size;
     (out as u32, carry)
 }
@@ -96,6 +96,6 @@ pub fn ror(n: u32, size: u8, carry_in: bool) -> (u32, bool) {
         return (result, carry_out);
     }
 
-    let carry_out = bits!(n, size - 1) == 1;
+    let carry_out = n.bit(size as u32 - 1) == 1;
     (n.rotate_right(size as u32), carry_out)
 }

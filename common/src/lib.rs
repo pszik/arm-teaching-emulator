@@ -14,6 +14,7 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
+pub mod bits;
 pub mod errors;
 
 /// Represents an ARM32 register.
