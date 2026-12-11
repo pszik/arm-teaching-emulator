@@ -113,6 +113,7 @@ impl<const MEMSIZE: usize> ArmEmulator<MEMSIZE> {
             Op::DataAlu { op, s, rd, rn, op2 } => self.execute_alu_op(op, s, rd, rn, op2),
             Op::DataMov { op, s, rd, op2 } => self.execute_mov_op(op, s, rd, op2),
             Op::DataCmp { op, rn, op2 } => self.execute_cmp_op(op, rn, op2),
+            Op::Mem { op, rd, addr } => self.execute_memory_op(op, rd, addr),
             Op::Branch { link, target } => self.execute_branch_op(target, link),
             _ => todo!(),
         }
@@ -172,6 +173,40 @@ impl<const MEMSIZE: usize> ArmEmulator<MEMSIZE> {
         self.cpu.flags.c = carry;
         if let Some(overflow) = overflow {
             self.cpu.flags.v = overflow;
+        }
+    }
+
+    fn execute_memory_op(&mut self, op: MemOp, rd: Reg, addr: Address) {
+        let lit_addr = match addr {
+            Address::Label(_) => panic!("emulator does not support labels as addresses"),
+            Address::Imm { base, offset } => {
+                let base = self.cpu.get_reg(base);
+                let offset = self.resolve_operand(offset) as i32;
+                base.overflowing_add_signed(offset).0
+            }
+            _ => todo!(),
+        } as usize;
+
+        match op {
+            MemOp::ldr => {
+                let word_offset = lit_addr % 4;
+                let (word, carry) = shifter::ror(
+                    self.memory.read_word(lit_addr - word_offset),
+                    word_offset as u8,
+                    false,
+                );
+                self.cpu.flags.c = carry;
+                self.cpu.set_reg(rd, word);
+            }
+            MemOp::ldrb => self.cpu.set_reg(rd, self.memory.read_byte(lit_addr) as u32),
+            MemOp::str => {
+                let x = self.cpu.get_reg(rd);
+                self.memory.write_word(lit_addr, x);
+            }
+            MemOp::strb => {
+                let x = self.cpu.get_reg(rd);
+                self.memory.write_byte(lit_addr, x as u8);
+            }
         }
     }
 
