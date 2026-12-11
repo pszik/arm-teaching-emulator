@@ -30,10 +30,59 @@ pub fn lsl(n: u32, size: u8) -> (u32, bool) {
 /// ```
 pub fn lsr(n: u32, size: u8) -> (u32, bool) {
     if size == 0 {
-        return (0, (n & 0x80000000) != 0);
+        return (0, bits!(n, 31) == 1);
     }
 
-    let carry = bits!(n, size) == 1;
+    let carry = bits!(n, size - 1) == 1;
     let out = n >> size;
     (out, carry)
+}
+
+/// Arithmetically shift the value `n` right by `size` places.
+///
+/// An arithmetic shift preserves the 'sign bit' of the shiftee, unlike logical shift.
+///
+/// # Example
+/// ```
+/// # use emulator::cpu::shifter;
+/// let n = 0xfffffffe;
+/// let size = 1;
+/// assert_eq!((0xffffffff, false), shifter::asr(n, size));
+/// ```
+pub fn asr(n: u32, size: u8) -> (u32, bool) {
+    if size == 0 {
+        let carry = bits!(n, 31) == 1;
+        return if carry {
+            (0xffffffff, true)
+        } else {
+            (0, false)
+        };
+    }
+
+    let carry = bits!(n, size - 1) == 1;
+    let out = (n as i32) >> size;
+    (out as u32, carry)
+}
+
+/// Rotates the value `n` right by `size` places.
+///
+/// If the size is 0, `n` is shifted right one place and then bit 31 is set to the
+/// value of `carry_in`.
+///
+/// # Example
+/// ```
+/// # use emulator::cpu::shifter;
+/// let n = 0x12345678;
+/// let size = 8;
+/// assert_eq!((0x78123456, false), shifter::ror(n, size, false));
+/// ```
+pub fn ror(n: u32, size: u8, carry_in: bool) -> (u32, bool) {
+    if size == 0 {
+        let result = (carry_in as u32) << 31 | (n >> 1);
+        let carry_out = (n & 1) == 1;
+        return (result, carry_out);
+    }
+
+    let carry_out = bits!(n, size - 1) == 1;
+    (n.rotate_right(size as u32), carry_out)
 }

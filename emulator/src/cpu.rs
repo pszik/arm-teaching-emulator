@@ -35,15 +35,20 @@ impl Cpu {
     fn resolve_operand(&mut self, op: Operand) -> u32 {
         match op {
             Operand::Imm(n) => n,
-            Operand::Reg(r) => self.registers[r as usize],
+            Operand::Reg(r) => self.get_reg(r),
             Operand::RegShift(r, sh) => {
-                let base = self.registers[r as usize];
+                let base = self.get_reg(r);
                 let (result, carry_out) = match sh {
                     Shift::lsl(ShiftSize::Imm(size)) => shifter::lsl(base, size),
                     Shift::lsl(ShiftSize::Reg(r)) => shifter::lsl(base, self.get_reg(r) as u8),
                     Shift::lsr(ShiftSize::Imm(size)) => shifter::lsr(base, size),
                     Shift::lsr(ShiftSize::Reg(r)) => shifter::lsr(base, self.get_reg(r) as u8),
-                    _ => todo!("resolve asr and ror"),
+                    Shift::asr(ShiftSize::Imm(size)) => shifter::asr(base, size),
+                    Shift::asr(ShiftSize::Reg(r)) => shifter::asr(base, self.get_reg(r) as u8),
+                    Shift::ror(ShiftSize::Imm(size)) => shifter::ror(base, size, self.flags.c),
+                    Shift::ror(ShiftSize::Reg(r)) => {
+                        shifter::ror(base, self.get_reg(r) as u8, self.flags.c)
+                    }
                 };
                 self.flags.c = carry_out;
                 result
