@@ -20,8 +20,8 @@ pub mod decoder;
 mod macros;
 pub mod memory;
 
-use common::Reg;
-use cpu::Cpu;
+use common::*;
+use cpu::{Cpu, alu, shifter};
 use memory::Memory;
 
 /// An `ArmEmulator` coordinates the actions of the different components.
@@ -51,7 +51,137 @@ impl<const MEMSIZE: usize> ArmEmulator<MEMSIZE> {
     pub fn cycle(&mut self) -> Option<()> {
         let code = self.fetch();
         let instr = decoder::decode(code)?;
-        self.cpu.execute(instr);
+        self.execute(instr);
         Some(())
+    }
+
+    fn resolve_operand(&mut self, op: Operand) -> u32 {
+        match op {
+            Operand::Imm(n) => n,
+            Operand::Reg(r) => self.cpu.get_reg(r),
+            Operand::RegShift(r, sh) => {
+                let base = self.cpu.get_reg(r);
+                let (result, carry_out) = match sh {
+                    Shift::lsl(ShiftSize::Imm(size)) => shifter::lsl(base, size),
+                    Shift::lsl(ShiftSize::Reg(r)) => shifter::lsl(base, self.cpu.get_reg(r) as u8),
+                    Shift::lsr(ShiftSize::Imm(size)) => shifter::lsr(base, size),
+                    Shift::lsr(ShiftSize::Reg(r)) => shifter::lsr(base, self.cpu.get_reg(r) as u8),
+                    Shift::asr(ShiftSize::Imm(size)) => shifter::asr(base, size),
+                    Shift::asr(ShiftSize::Reg(r)) => shifter::asr(base, self.cpu.get_reg(r) as u8),
+                    Shift::ror(ShiftSize::Imm(size)) => shifter::ror(base, size, self.cpu.flags.c),
+                    Shift::ror(ShiftSize::Reg(r)) => {
+                        shifter::ror(base, self.cpu.get_reg(r) as u8, self.cpu.flags.c)
+                    }
+                };
+                self.cpu.flags.c = carry_out;
+                result
+            }
+        }
+    }
+
+    fn is_cond_met(&self, cond: CondCode) -> bool {
+        match cond {
+            CondCode::eq => self.cpu.flags.z,
+            CondCode::ne => !self.cpu.flags.z,
+            CondCode::ge => self.cpu.flags.n == self.cpu.flags.v,
+            CondCode::gt => (self.cpu.flags.n == self.cpu.flags.v) && !self.cpu.flags.z,
+            CondCode::lt => self.cpu.flags.n != self.cpu.flags.v,
+            CondCode::le => (self.cpu.flags.n != self.cpu.flags.v) || self.cpu.flags.z,
+            CondCode::hi => self.cpu.flags.c && !self.cpu.flags.z,
+            CondCode::ls => !self.cpu.flags.c || self.cpu.flags.z,
+            CondCode::cs => self.cpu.flags.c,
+            CondCode::cc => !self.cpu.flags.c,
+            CondCode::mi => self.cpu.flags.n,
+            CondCode::pl => !self.cpu.flags.n,
+            CondCode::vs => self.cpu.flags.v,
+            CondCode::vc => !self.cpu.flags.v,
+            CondCode::al => true,
+        }
+    }
+
+    /// Runs the given instruction.
+    ///
+    /// If the instruction has a condition code that is not [`CondCode::al`], the condition is
+    /// checked and if it is not met, execution halts. Otherwise, the instruction is executed and
+    /// registers are updated appropriately.
+    pub fn execute(&mut self, instr: Instr) {
+        if !self.is_cond_met(instr.cc) {
+            return;
+        }
+
+        match instr.op {
+            Op::DataAlu { op, s, rd, rn, op2 } => self.execute_alu_op(op, s, rd, rn, op2),
+            Op::DataMov { op, s, rd, op2 } => self.execute_mov_op(op, s, rd, op2),
+            Op::DataCmp { op, rn, op2 } => self.execute_cmp_op(op, rn, op2),
+            Op::Branch { link, target } => self.execute_branch_op(target, link),
+            _ => todo!(),
+        }
+    }
+
+    fn execute_alu_op(&mut self, op: DataAluOp, s: bool, rd: Reg, rn: Reg, op2: Operand) {
+        let x = self.cpu.get_reg(rn);
+        let y = self.resolve_operand(op2);
+        let alu::AluOut {
+            result,
+            carry,
+            overflow,
+        } = alu::execute(op, x, y, self.cpu.flags.c);
+        self.cpu.set_reg(rd, result);
+
+        if s {
+            self.cpu.flags.n = (result as i32) < 0;
+            self.cpu.flags.z = result == 0;
+            self.cpu.flags.c = carry;
+            if let Some(overflow) = overflow {
+                self.cpu.flags.v = overflow;
+            }
+        }
+    }
+
+    fn execute_mov_op(&mut self, op: DataMovOp, s: bool, rd: Reg, op2: Operand) {
+        let mut value = self.resolve_operand(op2);
+        if op == DataMovOp::mvn {
+            value = !value;
+        }
+
+        self.cpu.set_reg(rd, value);
+
+        if s {
+            self.cpu.flags.n = (value as i32) < 0;
+            self.cpu.flags.z = value == 0;
+            self.cpu.flags.c = false;
+        }
+    }
+
+    fn execute_cmp_op(&mut self, op: DataCmpOp, rn: Reg, op2: Operand) {
+        let x = self.cpu.get_reg(rn);
+        let y = self.resolve_operand(op2);
+        let alu::AluOut {
+            result,
+            carry,
+            overflow,
+        } = match op {
+            DataCmpOp::cmp => alu::execute(DataAluOp::sub, x, y, false),
+            DataCmpOp::cmn => alu::execute(DataAluOp::add, x, y, false),
+            DataCmpOp::tst => alu::execute(DataAluOp::and, x, y, false),
+            DataCmpOp::teq => alu::execute(DataAluOp::eor, x, y, false),
+        };
+
+        self.cpu.flags.n = (result as i32) < 0;
+        self.cpu.flags.z = result == 0;
+        self.cpu.flags.c = carry;
+        if let Some(overflow) = overflow {
+            self.cpu.flags.v = overflow;
+        }
+    }
+
+    fn execute_branch_op(&mut self, target: u32, link: bool) {
+        let old_pc = self.cpu.get_reg(Reg::pc);
+        if link {
+            self.cpu.set_reg(Reg::lr, old_pc);
+        }
+        let offset = (target as i32) << 2;
+        self.cpu
+            .set_reg(Reg::pc, old_pc.overflowing_add_signed(offset).0);
     }
 }
