@@ -1,9 +1,14 @@
 use common::DataAluOp;
 
+/// Encapsulates the return data needed from an ALU operation.
 #[derive(Debug, Copy, Clone)]
 pub struct AluOut {
+    /// Result of the computation.
     pub result: u32,
+    /// Set to `true` if the operation caused a carry out.
     pub carry: bool,
+    /// Set to `None` if the operation should not modify the CPU's overflow flag, otherwise
+    /// indicates if the operation overflowed.
     pub overflow: Option<bool>,
 }
 

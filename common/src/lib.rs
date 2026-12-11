@@ -1,4 +1,9 @@
+//! This crate supplies common data structures used in all parts of
+//! the teaching emulator.
+
 #![allow(non_camel_case_types, non_upper_case_globals)]
+
+/// Represents an ARM32 register.
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum Reg {
     r0,
@@ -55,6 +60,7 @@ impl Reg {
     pub const pc: Reg = Reg::r15;
 }
 
+/// Represents a condition code in an instruction.
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum CondCode {
     eq,
@@ -124,9 +130,12 @@ pub enum BlockOp {
     ldmfd,
 }
 
+/// A complete ARM32 instruction.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Instr {
+    /// Condition code
     pub cc: CondCode,
+    /// Operation
     pub op: Op,
 }
 
@@ -154,13 +163,32 @@ pub enum ShiftSize {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Address {
     Label(String),
-    Imm { base: Reg, offset: Operand },
-    PreIndex { base: Reg, offset: Operand },
-    PostIndex { base: Reg, offset: Operand },
+    /// Address of the form `[base]` or `[base, offset]` with no write-back.
+    ///
+    /// The offset should be set to `Operand::Imm(0)` if no offset is required.
+    Imm {
+        base: Reg,
+        offset: Operand,
+    },
+    /// Address of the form `[base, offset]!`.
+    PreIndex {
+        base: Reg,
+        offset: Operand,
+    },
+    /// Address of the form `[base], offset`.
+    PostIndex {
+        base: Reg,
+        offset: Operand,
+    },
 }
 
+/// An `Op` encapsulates the specific opcode and argument values required to execute
+/// a given instruction.
+///
+/// Parameter names mirror the names used in the ARM7TDMI manual and have the same meaning.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Op {
+    /// Data processing instructions with three operands.
     DataAlu {
         op: DataAluOp,
         s: bool,
@@ -168,17 +196,20 @@ pub enum Op {
         rn: Reg,
         op2: Operand,
     },
+    /// Data processing instructions to move data.
     DataMov {
         op: DataMovOp,
         s: bool,
         rd: Reg,
         op2: Operand,
     },
+    /// Data processing instructions that compare values.
     DataCmp {
         op: DataCmpOp,
         rn: Reg,
         op2: Operand,
     },
+    /// Multiplication instruction.
     Mul {
         op: MulOp,
         rd: Reg,
@@ -186,19 +217,15 @@ pub enum Op {
         rs: Reg,
         rn: Option<Reg>,
     },
-    Mem {
-        op: MemOp,
-        rd: Reg,
-        addr: Address,
-    },
+    /// Single data transfer instructions.
+    Mem { op: MemOp, rd: Reg, addr: Address },
+    /// Block data transfer instructions.
     Block {
         op: BlockOp,
         rn: Reg,
         reg_list: Vec<Reg>,
         write_back: bool,
     },
-    Branch {
-        link: bool,
-        target: u32,
-    },
+    /// Control transfer.
+    Branch { link: bool, target: u32 },
 }

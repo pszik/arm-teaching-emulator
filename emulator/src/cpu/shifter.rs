@@ -1,25 +1,39 @@
-pub fn lsl(n: u32, size: u8, carry_in: bool) -> (u32, bool) {
+use crate::bits;
+
+/// Logically shift the value `n` left by `size` places.
+///
+/// # Example
+/// ```
+/// # use emulator::cpu::shifter;
+/// let n = 0b00010010;
+/// let size = 3;
+/// assert_eq!((0b10010000, false), shifter::lsl(n, size));
+/// ```
+pub fn lsl(n: u32, size: u8) -> (u32, bool) {
     if size == 0 {
         return (n, false);
     }
 
-    let (out, carry_out) = n.overflowing_shl(size as u32);
-    if carry_in {
-        let (out, carry_out_1) = out.overflowing_shl(1);
-        return (out, carry_out || carry_out_1);
-    }
-    (out, carry_out)
+    let carry = bits!(n, 31 - size) == 1;
+    let out = n << size;
+    (out, carry)
 }
 
-pub fn lsr(n: u32, size: u8, carry_in: bool) -> (u32, bool) {
+/// Logically shift the value `n` right by `size` places.
+///
+/// # Example
+/// ```
+/// # use emulator::cpu::shifter;
+/// let n = 0b01110001;
+/// let size = 5;
+/// assert_eq!((0b00000011, true), shifter::lsr(n, size));
+/// ```
+pub fn lsr(n: u32, size: u8) -> (u32, bool) {
     if size == 0 {
-        return (n, carry_in);
+        return (0, (n & 0x80000000) != 0);
     }
 
-    let (out, carry_out) = n.overflowing_shr(size as u32);
-    if carry_in {
-        let (out, carry_out_1) = out.overflowing_shr(1);
-        return (out, carry_out || carry_out_1);
-    }
-    (out, carry_out)
+    let carry = bits!(n, size) == 1;
+    let out = n >> size;
+    (out, carry)
 }

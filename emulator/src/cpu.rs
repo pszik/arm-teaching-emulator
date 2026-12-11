@@ -1,5 +1,5 @@
-mod alu;
-mod shifter;
+pub mod alu;
+pub mod shifter;
 
 use alu::AluOut;
 use common::*;
@@ -12,6 +12,7 @@ pub struct Flags {
     pub v: bool,
 }
 
+/// The CPU manages the state of the processor.
 #[derive(Debug, Copy, Clone, Default)]
 pub struct Cpu {
     pub registers: [u32; 16],
@@ -19,11 +20,13 @@ pub struct Cpu {
 }
 
 impl Cpu {
+    /// Returns the current value of the specified register.
     #[inline]
     pub fn get_reg(&self, r: Reg) -> u32 {
         self.registers[r as usize]
     }
 
+    /// Sets the value of the specified register.
     #[inline]
     pub fn set_reg(&mut self, r: Reg, value: u32) {
         self.registers[r as usize] = value
@@ -36,14 +39,10 @@ impl Cpu {
             Operand::RegShift(r, sh) => {
                 let base = self.registers[r as usize];
                 let (result, carry_out) = match sh {
-                    Shift::lsl(ShiftSize::Imm(size)) => shifter::lsl(base, size, self.flags.c),
-                    Shift::lsl(ShiftSize::Reg(r)) => {
-                        shifter::lsl(base, self.get_reg(r) as u8, self.flags.c)
-                    }
-                    Shift::lsr(ShiftSize::Imm(size)) => shifter::lsr(base, size, self.flags.c),
-                    Shift::lsr(ShiftSize::Reg(r)) => {
-                        shifter::lsr(base, self.get_reg(r) as u8, self.flags.c)
-                    }
+                    Shift::lsl(ShiftSize::Imm(size)) => shifter::lsl(base, size),
+                    Shift::lsl(ShiftSize::Reg(r)) => shifter::lsl(base, self.get_reg(r) as u8),
+                    Shift::lsr(ShiftSize::Imm(size)) => shifter::lsr(base, size),
+                    Shift::lsr(ShiftSize::Reg(r)) => shifter::lsr(base, self.get_reg(r) as u8),
                     _ => todo!("resolve asr and ror"),
                 };
                 self.flags.c = carry_out;
@@ -72,6 +71,11 @@ impl Cpu {
         }
     }
 
+    /// Runs the given instruction.
+    ///
+    /// If the instruction has a condition code that is not [`CondCode::al`], the condition is
+    /// checked and if it is not met, execution halts. Otherwise, the instruction is executed and
+    /// registers are updated appropriately.
     pub fn execute(&mut self, instr: Instr) {
         if !self.is_cond_met(instr.cc) {
             return;
