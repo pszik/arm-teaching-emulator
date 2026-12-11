@@ -5,7 +5,7 @@
 /// # #[macro_use] extern crate emulator;
 /// # fn main() {
 /// let n: u32 = 0x12345678;
-/// let bs = bits!(n, 4..=7);
+/// let bs = bits!(n, 7:4);
 /// assert_eq!(0x7, bs);
 /// let b = bits!(n, 3);
 /// assert_eq!(1, b);
@@ -13,7 +13,7 @@
 /// ```
 #[macro_export]
 macro_rules! bits {
-    ($val:expr, $lo:literal..=$hi:literal) => {
+    ($val:expr, $hi:literal:$lo:literal) => {
         (($val) >> $lo) & (u32::MAX >> (31 - ($hi - $lo)))
     };
     ($val:expr, $idx:expr) => {
@@ -35,9 +35,9 @@ mod bits_tests {
     #[rstest]
     fn test_bit_range() {
         let n = 0b10010110_u32;
-        assert_eq!(0b110, bits!(n, 0..=2));
-        assert_eq!(0b0101, bits!(n, 2..=5));
-        assert_eq!(n, bits!(n, 0..=31));
-        assert_eq!(0xf, bits!(0xf0000000, 28..=31))
+        assert_eq!(0b110, bits!(n, 2:0));
+        assert_eq!(0b0101, bits!(n, 5:2));
+        assert_eq!(n, bits!(n, 31:0));
+        assert_eq!(0xf, bits!(0xf0000000, 31:28))
     }
 }

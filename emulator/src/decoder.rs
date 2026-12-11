@@ -3,11 +3,11 @@ use common::*;
 
 /// Attempt to decode a 32-bit integer into an ARM instruction.
 pub fn decode(code: u32) -> Option<Instr> {
-    let cond = cond_code_from_bits(bits!(code, 28..=31))?;
-    let determinant = bits!(code, 25..=27);
+    let cond = cond_code_from_bits(bits!(code, 31:28))?;
+    let determinant = bits!(code, 27:25);
     let op = match determinant {
         0b000 => {
-            if bits!(code, 22..=27) == 0 && bits!(code, 4..=7) == 0b1001 {
+            if bits!(code, 27:22) == 0 && bits!(code, 7:4) == 0b1001 {
                 decode_multiply(code)
             } else {
                 todo!()
@@ -42,17 +42,17 @@ fn cond_code_from_bits(bits: u32) -> Option<CondCode> {
 
 fn decode_branch(code: u32) -> Op {
     let link = bits!(code, 24) == 1;
-    let target = bits!(code, 0..=23);
+    let target = bits!(code, 23:0);
     Op::Branch { link, target }
 }
 
 fn decode_multiply(code: u32) -> Op {
     let s = bits!(code, 20) == 1;
     let a = bits!(code, 21) == 1;
-    let rd = Reg::try_from(bits!(code, 16..=19)).expect("4 bits must map to a register");
-    let rn = Reg::try_from(bits!(code, 12..=15)).expect("4 bits must map to a register");
-    let rs = Reg::try_from(bits!(code, 8..=11)).expect("4 bits must map to a register");
-    let rm = Reg::try_from(bits!(code, 0..=3)).expect("4 bits must map to a register");
+    let rd = Reg::try_from(bits!(code, 19:16)).expect("4 bits must map to a register");
+    let rn = Reg::try_from(bits!(code, 15:12)).expect("4 bits must map to a register");
+    let rs = Reg::try_from(bits!(code, 11:8)).expect("4 bits must map to a register");
+    let rm = Reg::try_from(bits!(code, 3:0)).expect("4 bits must map to a register");
     Op::Mul {
         op: if a { MulOp::mla } else { MulOp::mul },
         rd,
