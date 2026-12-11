@@ -11,6 +11,8 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
+use common::errors::*;
+
 /// Represents an addressable region of memory.
 ///
 /// The constant `MEMSIZE` is the number of bytes in memory, and so the address space
@@ -39,9 +41,14 @@ impl<const MEMSIZE: usize> Memory<MEMSIZE> {
     /// # Panics
     /// If the given address is higher than the highest address in this memory.
     #[inline]
-    pub fn read_byte(&self, addr: usize) -> u8 {
-        assert!(addr < MEMSIZE, "address out of range");
-        self.bytes[addr]
+    pub fn read_byte(&self, addr: usize) -> EmuResult<u8> {
+        if addr >= MEMSIZE {
+            return Err(EmuError::AddrOutOfRange {
+                addr: addr as u32,
+                memsize: MEMSIZE as u32,
+            });
+        }
+        Ok(self.bytes[addr])
     }
 
     /// Sets the value of the single byte at the specified address.
@@ -49,9 +56,15 @@ impl<const MEMSIZE: usize> Memory<MEMSIZE> {
     /// # Panics
     /// If the given address is higher than the highest address in this memory.
     #[inline]
-    pub fn write_byte(&mut self, addr: usize, byte: u8) {
-        assert!(addr < MEMSIZE, "address out of range");
-        self.bytes[addr] = byte
+    pub fn write_byte(&mut self, addr: usize, byte: u8) -> EmuResult<()> {
+        if addr >= MEMSIZE {
+            return Err(EmuError::AddrOutOfRange {
+                addr: addr as u32,
+                memsize: MEMSIZE as u32,
+            });
+        }
+        self.bytes[addr] = byte;
+        Ok(())
     }
 
     /// Returns the four bytes beginning at the specified address as a 32-bit integer.
@@ -60,13 +73,19 @@ impl<const MEMSIZE: usize> Memory<MEMSIZE> {
     ///
     /// # Panics
     /// If any of the requested addresses are higher than the highest address in this memory.
-    pub fn read_word(&self, addr: usize) -> u32 {
-        assert!(addr + 3 < MEMSIZE, "address out of range");
+    pub fn read_word(&self, addr: usize) -> EmuResult<u32> {
+        if addr >= MEMSIZE {
+            return Err(EmuError::AddrOutOfRange {
+                addr: addr as u32,
+                memsize: MEMSIZE as u32,
+            });
+        }
+
         let b0 = self.bytes[addr] as u32;
         let b1 = (self.bytes[addr + 1] as u32) << 8;
         let b2 = (self.bytes[addr + 2] as u32) << 16;
         let b3 = (self.bytes[addr + 3] as u32) << 24;
-        b0 | b1 | b2 | b3
+        Ok(b0 | b1 | b2 | b3)
     }
 
     /// Sets the four bytes beginning at the specified address based on the value of a 32-bit integer.
@@ -75,12 +94,19 @@ impl<const MEMSIZE: usize> Memory<MEMSIZE> {
     ///
     /// # Panics
     /// If any of the requested addresses are higher than the highest address in this memory.
-    pub fn write_word(&mut self, addr: usize, word: u32) {
-        assert!(addr + 3 < MEMSIZE, "address out of range");
+    pub fn write_word(&mut self, addr: usize, word: u32) -> EmuResult<()> {
+        if addr >= MEMSIZE {
+            return Err(EmuError::AddrOutOfRange {
+                addr: addr as u32,
+                memsize: MEMSIZE as u32,
+            });
+        }
+
         self.bytes[addr] = (word & 0xff) as u8;
         self.bytes[addr + 1] = ((word & 0xff00) >> 8) as u8;
         self.bytes[addr + 2] = ((word & 0xff0000) >> 16) as u8;
         self.bytes[addr + 3] = ((word & 0xff000000) >> 24) as u8;
+        Ok(())
     }
 }
 
@@ -101,26 +127,28 @@ mod tests {
     }
 
     #[rstest]
-    fn test_read_byte(memory: Memory<32>) {
+    fn test_read_byte_ok(memory: Memory<32>) {
         let byte = memory.read_byte(4);
-        assert_eq!(4, byte);
+        assert_eq!(Ok(4), byte);
     }
 
     #[rstest]
-    fn test_read_word(memory: Memory<32>) {
+    fn test_read_word_ok(memory: Memory<32>) {
         let word = memory.read_word(4);
-        assert_eq!(0x07060504, word);
+        assert_eq!(Ok(0x07060504), word);
     }
 
     #[rstest]
-    fn test_write_byte(mut memory: Memory<32>) {
-        memory.write_byte(2, 0xab);
-        assert_eq!(0xab, memory.read_byte(2));
+    fn test_write_byte_ok(mut memory: Memory<32>) {
+        memory.write_byte(2, 0xab).expect("writing should not fail");
+        assert_eq!(Ok(0xab), memory.read_byte(2));
     }
 
     #[rstest]
-    fn test_write_word(mut memory: Memory<32>) {
-        memory.write_word(2, 0xaabbccdd);
-        assert_eq!(0xaabbccdd, memory.read_word(2));
+    fn test_write_word_ok(mut memory: Memory<32>) {
+        memory
+            .write_word(2, 0xaabbccdd)
+            .expect("writing should not fail");
+        assert_eq!(Ok(0xaabbccdd), memory.read_word(2));
     }
 }

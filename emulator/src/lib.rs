@@ -20,7 +20,7 @@ pub mod decoder;
 mod macros;
 pub mod memory;
 
-use common::*;
+use common::{errors::EmuResult, *};
 use cpu::{Cpu, alu, shifter};
 use memory::Memory;
 
@@ -48,18 +48,19 @@ impl<const MEMSIZE: usize> ArmEmulator<MEMSIZE> {
         }
     }
 
-    fn fetch(&self) -> u32 {
+    fn fetch(&self) -> EmuResult<u32> {
         let addr = self.cpu.get_reg(Reg::pc);
-        assert!(addr.is_multiple_of(4), "program counter in invalid state");
+        if !addr.is_multiple_of(4) {
+            return Err(errors::EmuError::Misaligned);
+        }
         self.memory.read_word(addr as usize)
     }
 
-    pub fn cycle(&mut self) -> Option<()> {
-        let code = self.fetch();
+    pub fn cycle(&mut self) -> EmuResult<()> {
+        let code = self.fetch()?;
         self.cpu.set_reg(Reg::pc, self.cpu.get_reg(Reg::pc) + 4);
         let instr = decoder::decode(code)?;
-        self.execute(instr);
-        Some(())
+        self.execute(instr)
     }
 
     fn resolve_operand(&mut self, op: Operand) -> (u32, bool) {
@@ -110,19 +111,21 @@ impl<const MEMSIZE: usize> ArmEmulator<MEMSIZE> {
     /// If the instruction has a condition code that is not [`CondCode::al`], the condition is
     /// checked and if it is not met, execution is skipped. Otherwise, the instruction is executed and
     /// registers are updated appropriately.
-    pub fn execute(&mut self, instr: Instr) {
+    pub fn execute(&mut self, instr: Instr) -> EmuResult<()> {
         if !self.is_cond_met(instr.cc) {
-            return;
+            return Ok(());
         }
 
         match instr.op {
             Op::DataAlu { op, s, rd, rn, op2 } => self.execute_alu_op(op, s, rd, rn, op2),
             Op::DataMov { op, s, rd, op2 } => self.execute_mov_op(op, s, rd, op2),
             Op::DataCmp { op, rn, op2 } => self.execute_cmp_op(op, rn, op2),
-            Op::Mem { op, rd, addr } => self.execute_memory_op(op, rd, addr),
+            Op::Mem { op, rd, addr } => self.execute_memory_op(op, rd, addr)?,
             Op::Branch { link, target } => self.execute_branch_op(target, link),
             _ => todo!(),
         }
+
+        Ok(())
     }
 
     fn execute_alu_op(&mut self, op: DataAluOp, s: bool, rd: Reg, rn: Reg, op2: Operand) {
@@ -182,7 +185,7 @@ impl<const MEMSIZE: usize> ArmEmulator<MEMSIZE> {
         }
     }
 
-    fn execute_memory_op(&mut self, op: MemOp, rd: Reg, addr: Address) {
+    fn execute_memory_op(&mut self, op: MemOp, rd: Reg, addr: Address) -> EmuResult<()> {
         let lit_addr = match addr {
             Address::Label(_) => panic!("emulator does not support labels as addresses"),
             Address::Imm { base, offset } => {
@@ -197,23 +200,26 @@ impl<const MEMSIZE: usize> ArmEmulator<MEMSIZE> {
             MemOp::ldr => {
                 let word_offset = lit_addr % 4;
                 let (word, carry) = shifter::ror(
-                    self.memory.read_word(lit_addr - word_offset),
+                    self.memory.read_word(lit_addr - word_offset)?,
                     word_offset as u8,
                     false,
                 );
                 self.cpu.flags.c = carry;
                 self.cpu.set_reg(rd, word);
             }
-            MemOp::ldrb => self.cpu.set_reg(rd, self.memory.read_byte(lit_addr) as u32),
+            MemOp::ldrb => self
+                .cpu
+                .set_reg(rd, self.memory.read_byte(lit_addr)? as u32),
             MemOp::str => {
                 let x = self.cpu.get_reg(rd);
-                self.memory.write_word(lit_addr, x);
+                self.memory.write_word(lit_addr, x)?;
             }
             MemOp::strb => {
                 let x = self.cpu.get_reg(rd);
-                self.memory.write_byte(lit_addr, x as u8);
+                self.memory.write_byte(lit_addr, x as u8)?;
             }
-        }
+        };
+        Ok(())
     }
 
     fn execute_branch_op(&mut self, target: u32, link: bool) {

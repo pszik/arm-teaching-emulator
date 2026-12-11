@@ -12,10 +12,10 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 use crate::bits;
-use common::*;
+use common::{errors::*, *};
 
 /// Attempt to decode a 32-bit integer into an ARM instruction.
-pub fn decode(code: u32) -> Option<Instr> {
+pub fn decode(code: u32) -> EmuResult<Instr> {
     let cond = cond_code_from_bits(bits!(code, 31:28))?;
     let determinant = bits!(code, 27:25);
     let op = match determinant {
@@ -29,29 +29,34 @@ pub fn decode(code: u32) -> Option<Instr> {
         0b010 | 0b011 => decode_memory(code),
         0b100 => decode_block(code),
         0b101 => decode_branch(code),
-        _ => todo!(),
+        _ => {
+            return Err(EmuError::UnsupportedInstr {
+                code,
+                reason: String::from("not implemented yet"),
+            });
+        }
     };
-    Some(Instr { cc: cond, op })
+    Ok(Instr { cc: cond, op })
 }
 
-fn cond_code_from_bits(bits: u32) -> Option<CondCode> {
+fn cond_code_from_bits(bits: u32) -> EmuResult<CondCode> {
     match bits {
-        0b0000 => Some(CondCode::eq),
-        0b0001 => Some(CondCode::ne),
-        0b0010 => Some(CondCode::cs),
-        0b0011 => Some(CondCode::cc),
-        0b0100 => Some(CondCode::mi),
-        0b0101 => Some(CondCode::pl),
-        0b0110 => Some(CondCode::vs),
-        0b0111 => Some(CondCode::vc),
-        0b1000 => Some(CondCode::hi),
-        0b1001 => Some(CondCode::ls),
-        0b1010 => Some(CondCode::ge),
-        0b1011 => Some(CondCode::lt),
-        0b1100 => Some(CondCode::gt),
-        0b1101 => Some(CondCode::le),
-        0b1110 => Some(CondCode::al),
-        _ => None,
+        0b0000 => Ok(CondCode::eq),
+        0b0001 => Ok(CondCode::ne),
+        0b0010 => Ok(CondCode::cs),
+        0b0011 => Ok(CondCode::cc),
+        0b0100 => Ok(CondCode::mi),
+        0b0101 => Ok(CondCode::pl),
+        0b0110 => Ok(CondCode::vs),
+        0b0111 => Ok(CondCode::vc),
+        0b1000 => Ok(CondCode::hi),
+        0b1001 => Ok(CondCode::ls),
+        0b1010 => Ok(CondCode::ge),
+        0b1011 => Ok(CondCode::lt),
+        0b1100 => Ok(CondCode::gt),
+        0b1101 => Ok(CondCode::le),
+        0b1110 => Ok(CondCode::al),
+        _ => todo!(),
     }
 }
 
