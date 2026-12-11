@@ -25,11 +25,11 @@ pub struct AluOut {
     pub overflow: Option<bool>,
 }
 
-pub fn execute(op: DataAluOp, x: u32, y: u32, carry_in: bool) -> AluOut {
+pub fn execute(op: DataAluOp, x: u32, y: u32) -> AluOut {
     match op {
-        DataAluOp::add => arith_op(x, y, carry_in),
-        DataAluOp::sub => arith_op(x, !y, carry_in),
-        DataAluOp::rsb => arith_op(y, !x, carry_in),
+        DataAluOp::add => arith_op(x, y, false),
+        DataAluOp::sub => arith_op(x, !y, true),
+        DataAluOp::rsb => arith_op(y, !x, true),
         DataAluOp::and => logic_op(x & y, false),
         DataAluOp::orr => logic_op(x | y, false),
         DataAluOp::eor => logic_op(x ^ y, false),

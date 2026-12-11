@@ -14,9 +14,10 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
-#![allow(non_camel_case_types, non_upper_case_globals)]
+pub mod errors;
 
 /// Represents an ARM32 register.
+#[allow(non_camel_case_types)]
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum Reg {
     r0,
@@ -62,6 +63,7 @@ impl TryFrom<u32> for Reg {
     }
 }
 
+#[allow(non_upper_case_globals)]
 impl Reg {
     /// Frame pointer
     pub const fp: Reg = Reg::r11;
@@ -74,6 +76,7 @@ impl Reg {
 }
 
 /// Represents a condition code in an instruction.
+#[allow(non_camel_case_types)]
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum CondCode {
     eq,
@@ -93,11 +96,13 @@ pub enum CondCode {
     al,
 }
 
+#[allow(non_upper_case_globals)]
 impl CondCode {
     pub const hs: CondCode = CondCode::cs;
     pub const lo: CondCode = CondCode::cc;
 }
 
+#[allow(non_camel_case_types)]
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum DataAluOp {
     add,
@@ -109,12 +114,14 @@ pub enum DataAluOp {
     bic,
 }
 
+#[allow(non_camel_case_types)]
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum DataMovOp {
     mov,
     mvn,
 }
 
+#[allow(non_camel_case_types)]
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum DataCmpOp {
     cmp,
@@ -123,12 +130,14 @@ pub enum DataCmpOp {
     teq,
 }
 
+#[allow(non_camel_case_types)]
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum MulOp {
     mul,
     mla,
 }
 
+#[allow(non_camel_case_types)]
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum MemOp {
     ldr,
@@ -137,12 +146,14 @@ pub enum MemOp {
     strb,
 }
 
+#[allow(non_camel_case_types)]
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum BlockOp {
     ldm,
     stm,
 }
 
+#[allow(non_camel_case_types)]
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum BlockMode {
     ed,
@@ -167,6 +178,7 @@ pub enum Operand {
     RegShift(Reg, Shift),
 }
 
+#[allow(non_camel_case_types)]
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum Shift {
     lsl(ShiftSize),

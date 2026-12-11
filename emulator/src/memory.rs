@@ -13,17 +13,24 @@
 
 /// Represents an addressable region of memory.
 ///
-/// The constant `MEMSIZE` is the number of bytes in memory.
+/// The constant `MEMSIZE` is the number of bytes in memory, and so the address space
+/// runs `0..=MEMSIZE-1`.
 #[derive(Debug, Clone)]
 pub struct Memory<const MEMSIZE: usize> {
-    pub bytes: Box<[u8; MEMSIZE]>,
+    pub bytes: Box<[u8]>,
+}
+
+impl<const MEMSIZE: usize> Default for Memory<MEMSIZE> {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl<const MEMSIZE: usize> Memory<MEMSIZE> {
     /// Construct a new memory area.
     pub fn new() -> Memory<MEMSIZE> {
         Memory {
-            bytes: Box::new([0; MEMSIZE]),
+            bytes: vec![0u8; MEMSIZE].into_boxed_slice(),
         }
     }
 

@@ -33,6 +33,12 @@ pub struct ArmEmulator<const MEMSIZE: usize> {
     memory: Memory<MEMSIZE>,
 }
 
+impl<const MEMSIZE: usize> Default for ArmEmulator<MEMSIZE> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl<const MEMSIZE: usize> ArmEmulator<MEMSIZE> {
     /// Construct a new emulator.
     pub fn new() -> ArmEmulator<MEMSIZE> {
@@ -44,24 +50,26 @@ impl<const MEMSIZE: usize> ArmEmulator<MEMSIZE> {
 
     fn fetch(&self) -> u32 {
         let addr = self.cpu.get_reg(Reg::pc);
-        assert!(addr % 4 == 0, "program counter in invalid state");
+        assert!(addr.is_multiple_of(4), "program counter in invalid state");
         self.memory.read_word(addr as usize)
     }
 
     pub fn cycle(&mut self) -> Option<()> {
         let code = self.fetch();
+        self.cpu.set_reg(Reg::pc, self.cpu.get_reg(Reg::pc) + 4);
         let instr = decoder::decode(code)?;
         self.execute(instr);
         Some(())
     }
 
-    fn resolve_operand(&mut self, op: Operand) -> u32 {
+    fn resolve_operand(&mut self, op: Operand) -> (u32, bool) {
         match op {
-            Operand::Imm(n) => n,
-            Operand::Reg(r) => self.cpu.get_reg(r),
+            Operand::Imm(n) => (n, self.cpu.flags.c),
+            Operand::Reg(Reg::r15) => (self.cpu.get_reg(Reg::r15) + 8, self.cpu.flags.c),
+            Operand::Reg(r) => (self.cpu.get_reg(r), self.cpu.flags.c),
             Operand::RegShift(r, sh) => {
                 let base = self.cpu.get_reg(r);
-                let (result, carry_out) = match sh {
+                match sh {
                     Shift::lsl(ShiftSize::Imm(size)) => shifter::lsl(base, size),
                     Shift::lsl(ShiftSize::Reg(r)) => shifter::lsl(base, self.cpu.get_reg(r) as u8),
                     Shift::lsr(ShiftSize::Imm(size)) => shifter::lsr(base, size),
@@ -72,9 +80,7 @@ impl<const MEMSIZE: usize> ArmEmulator<MEMSIZE> {
                     Shift::ror(ShiftSize::Reg(r)) => {
                         shifter::ror(base, self.cpu.get_reg(r) as u8, self.cpu.flags.c)
                     }
-                };
-                self.cpu.flags.c = carry_out;
-                result
+                }
             }
         }
     }
@@ -102,7 +108,7 @@ impl<const MEMSIZE: usize> ArmEmulator<MEMSIZE> {
     /// Runs the given instruction.
     ///
     /// If the instruction has a condition code that is not [`CondCode::al`], the condition is
-    /// checked and if it is not met, execution halts. Otherwise, the instruction is executed and
+    /// checked and if it is not met, execution is skipped. Otherwise, the instruction is executed and
     /// registers are updated appropriately.
     pub fn execute(&mut self, instr: Instr) {
         if !self.is_cond_met(instr.cc) {
@@ -121,12 +127,12 @@ impl<const MEMSIZE: usize> ArmEmulator<MEMSIZE> {
 
     fn execute_alu_op(&mut self, op: DataAluOp, s: bool, rd: Reg, rn: Reg, op2: Operand) {
         let x = self.cpu.get_reg(rn);
-        let y = self.resolve_operand(op2);
+        let (y, _shifter_carry) = self.resolve_operand(op2);
         let alu::AluOut {
             result,
             carry,
             overflow,
-        } = alu::execute(op, x, y, self.cpu.flags.c);
+        } = alu::execute(op, x, y);
         self.cpu.set_reg(rd, result);
 
         if s {
@@ -140,7 +146,7 @@ impl<const MEMSIZE: usize> ArmEmulator<MEMSIZE> {
     }
 
     fn execute_mov_op(&mut self, op: DataMovOp, s: bool, rd: Reg, op2: Operand) {
-        let mut value = self.resolve_operand(op2);
+        let (mut value, _shifter_carry) = self.resolve_operand(op2);
         if op == DataMovOp::mvn {
             value = !value;
         }
@@ -156,16 +162,16 @@ impl<const MEMSIZE: usize> ArmEmulator<MEMSIZE> {
 
     fn execute_cmp_op(&mut self, op: DataCmpOp, rn: Reg, op2: Operand) {
         let x = self.cpu.get_reg(rn);
-        let y = self.resolve_operand(op2);
+        let (y, _shifter_carry) = self.resolve_operand(op2);
         let alu::AluOut {
             result,
             carry,
             overflow,
         } = match op {
-            DataCmpOp::cmp => alu::execute(DataAluOp::sub, x, y, false),
-            DataCmpOp::cmn => alu::execute(DataAluOp::add, x, y, false),
-            DataCmpOp::tst => alu::execute(DataAluOp::and, x, y, false),
-            DataCmpOp::teq => alu::execute(DataAluOp::eor, x, y, false),
+            DataCmpOp::cmp => alu::execute(DataAluOp::sub, x, y),
+            DataCmpOp::cmn => alu::execute(DataAluOp::add, x, y),
+            DataCmpOp::tst => alu::execute(DataAluOp::and, x, y),
+            DataCmpOp::teq => alu::execute(DataAluOp::eor, x, y),
         };
 
         self.cpu.flags.n = (result as i32) < 0;
@@ -181,8 +187,8 @@ impl<const MEMSIZE: usize> ArmEmulator<MEMSIZE> {
             Address::Label(_) => panic!("emulator does not support labels as addresses"),
             Address::Imm { base, offset } => {
                 let base = self.cpu.get_reg(base);
-                let offset = self.resolve_operand(offset) as i32;
-                base.overflowing_add_signed(offset).0
+                let (offset, _shifter_carry) = self.resolve_operand(offset);
+                base.overflowing_add_signed(offset as i32).0
             }
             _ => todo!(),
         } as usize;
