@@ -28,6 +28,8 @@ pub enum EmuError {
     /// Returned when decoding or executing an instruction that is deliberately not supported by the
     /// emulator.
     UnsupportedInstr { code: u32, reason: String },
+    /// An internal emulator error, typically returned from locations that should be unreachable.
+    Internal(String),
 }
 
 impl Display for EmuError {
@@ -36,7 +38,8 @@ impl Display for EmuError {
             EmuError::AddrOutOfRange { addr, memsize } => write!(
                 f,
                 "address {:#08x} out of range (max address is {:#08x})",
-                addr, memsize
+                addr,
+                memsize - 1
             ),
             EmuError::Misaligned => write!(
                 f,
@@ -48,6 +51,7 @@ impl Display for EmuError {
             EmuError::UnsupportedInstr { code, reason } => {
                 write!(f, "instruction {:#08x} not supported: {}", code, reason)
             }
+            EmuError::Internal(msg) => write!(f, "internal error: {}", msg),
         }
     }
 }

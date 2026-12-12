@@ -39,6 +39,7 @@ pub fn decode(code: u32) -> EmuResult<Instr> {
 }
 
 fn cond_code_from_bits(bits: u32) -> EmuResult<CondCode> {
+    // Table 4-2
     match bits {
         0b0000 => Ok(CondCode::eq),
         0b0001 => Ok(CondCode::ne),
@@ -55,7 +56,10 @@ fn cond_code_from_bits(bits: u32) -> EmuResult<CondCode> {
         0b1100 => Ok(CondCode::gt),
         0b1101 => Ok(CondCode::le),
         0b1110 => Ok(CondCode::al),
-        _ => todo!(),
+        _ => Err(EmuError::Internal(format!(
+            "bit pattern {:b} is not a valid condition code",
+            bits
+        ))),
     }
 }
 
@@ -93,12 +97,13 @@ fn decode_memory(code: u32) -> Op {
     };
 
     let write_back = code.bit(21) == 1;
+    let pre_index = code.bit(24) == 1;
     let add_offset = code.bit(23) == 1;
     let addr = if code.bit(25) == 0 {
         // immediate offset
         let mut offset = code.bits(11, 0);
         if !add_offset {
-            offset = !offset;
+            offset = offset.wrapping_neg();
         }
 
         Address::Imm {
@@ -119,18 +124,15 @@ fn decode_memory(code: u32) -> Op {
             (3, _) => Shift::ror(ShiftSize::Imm(shift_size)),
             _ => panic!("2 bits can only take values 0..3"),
         };
-        Address::Imm {
-            base: rn,
-            offset: Operand::RegShift(rm, shift),
+        let offset = Operand::RegShift(rm, shift);
+        match (write_back, pre_index) {
+            (false, _) => Address::Imm { base: rn, offset },
+            (true, false) => Address::PostIndex { base: rn, offset },
+            (true, true) => Address::PreIndex { base: rn, offset },
         }
     };
 
-    Op::Mem {
-        op,
-        rd,
-        addr,
-        write_back,
-    }
+    Op::Mem { op, rd, addr }
 }
 
 fn decode_block(code: u32) -> Op {

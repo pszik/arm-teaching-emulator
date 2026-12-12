@@ -19,7 +19,10 @@ pub mod cpu;
 pub mod decoder;
 pub mod memory;
 
-use common::{errors::EmuResult, *};
+use common::{
+    errors::{EmuError, EmuResult},
+    *,
+};
 use cpu::{Cpu, alu, shifter};
 use memory::Memory;
 
@@ -27,18 +30,18 @@ use memory::Memory;
 ///
 /// The constant `MEMSIZE` defines the amount of memory the emulator should use,
 /// in bytes.
-pub struct ArmEmulator<const MEMSIZE: usize> {
+pub struct ArmEmulator<const MEMSIZE: u32> {
     cpu: Cpu,
     memory: Memory<MEMSIZE>,
 }
 
-impl<const MEMSIZE: usize> Default for ArmEmulator<MEMSIZE> {
+impl<const MEMSIZE: u32> Default for ArmEmulator<MEMSIZE> {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl<const MEMSIZE: usize> ArmEmulator<MEMSIZE> {
+impl<const MEMSIZE: u32> ArmEmulator<MEMSIZE> {
     /// Construct a new emulator.
     pub fn new() -> ArmEmulator<MEMSIZE> {
         ArmEmulator {
@@ -52,7 +55,7 @@ impl<const MEMSIZE: usize> ArmEmulator<MEMSIZE> {
         if !addr.is_multiple_of(4) {
             return Err(errors::EmuError::Misaligned);
         }
-        self.memory.read_word(addr as usize)
+        self.memory.read_word(addr)
     }
 
     pub fn cycle(&mut self) -> EmuResult<()> {
@@ -126,12 +129,7 @@ impl<const MEMSIZE: usize> ArmEmulator<MEMSIZE> {
             Op::DataAlu { op, s, rd, rn, op2 } => self.execute_alu_op(op, s, rd, rn, op2),
             Op::DataMov { op, s, rd, op2 } => self.execute_mov_op(op, s, rd, op2),
             Op::DataCmp { op, rn, op2 } => self.execute_cmp_op(op, rn, op2),
-            Op::Mem {
-                op,
-                rd,
-                addr,
-                write_back: _,
-            } => self.execute_memory_op(op, rd, addr)?,
+            Op::Mem { op, rd, addr } => self.execute_memory_op(op, rd, addr)?,
             Op::Branch { link, target } => self.execute_branch_op(target, link),
             _ => todo!(),
         }
@@ -146,7 +144,7 @@ impl<const MEMSIZE: usize> ArmEmulator<MEMSIZE> {
             result,
             carry,
             overflow,
-        } = alu::execute(op, x, y);
+        } = alu::execute(op, x, y, self.cpu.flags.c);
         self.cpu.set_reg(rd, result);
 
         if s {
@@ -160,7 +158,7 @@ impl<const MEMSIZE: usize> ArmEmulator<MEMSIZE> {
     }
 
     fn execute_mov_op(&mut self, op: DataMovOp, s: bool, rd: Reg, op2: Operand) {
-        let (mut value, _shifter_carry) = self.resolve_operand(op2);
+        let (mut value, shifter_carry) = self.resolve_operand(op2);
         if op == DataMovOp::mvn {
             value = !value;
         }
@@ -170,22 +168,22 @@ impl<const MEMSIZE: usize> ArmEmulator<MEMSIZE> {
         if s {
             self.cpu.flags.n = (value as i32) < 0;
             self.cpu.flags.z = value == 0;
-            self.cpu.flags.c = false;
+            self.cpu.flags.c = shifter_carry;
         }
     }
 
     fn execute_cmp_op(&mut self, op: DataCmpOp, rn: Reg, op2: Operand) {
         let x = self.cpu.get_reg(rn);
-        let (y, _shifter_carry) = self.resolve_operand(op2);
+        let (y, shifter_carry) = self.resolve_operand(op2);
         let alu::AluOut {
             result,
             carry,
             overflow,
         } = match op {
-            DataCmpOp::cmp => alu::execute(DataAluOp::sub, x, y),
-            DataCmpOp::cmn => alu::execute(DataAluOp::add, x, y),
-            DataCmpOp::tst => alu::execute(DataAluOp::and, x, y),
-            DataCmpOp::teq => alu::execute(DataAluOp::eor, x, y),
+            DataCmpOp::cmp => alu::execute(DataAluOp::sub, x, y, shifter_carry),
+            DataCmpOp::cmn => alu::execute(DataAluOp::add, x, y, shifter_carry),
+            DataCmpOp::tst => alu::execute(DataAluOp::and, x, y, shifter_carry),
+            DataCmpOp::teq => alu::execute(DataAluOp::eor, x, y, shifter_carry),
         };
 
         self.cpu.flags.n = (result as i32) < 0;
@@ -196,38 +194,58 @@ impl<const MEMSIZE: usize> ArmEmulator<MEMSIZE> {
         }
     }
 
-    fn execute_memory_op(&mut self, op: MemOp, rd: Reg, addr: Address) -> EmuResult<()> {
-        let lit_addr = match addr {
-            Address::Label(_) => panic!("emulator does not support labels as addresses"),
+    fn resolve_address(&mut self, addr: Address) -> EmuResult<u32> {
+        match addr {
+            Address::Label(_) => {
+                return Err(EmuError::Internal(String::from(
+                    "emulator does not support labels as addresses",
+                )));
+            }
             Address::Imm { base, offset } => {
                 let base = self.cpu.get_reg(base);
                 let (offset, _shifter_carry) = self.resolve_operand(offset);
-                base.overflowing_add_signed(offset as i32).0
+                Ok(base.overflowing_add_signed(offset as i32).0)
             }
-            _ => todo!(),
-        } as usize;
+            Address::PreIndex { base, offset } => {
+                let base_val = self.cpu.get_reg(base);
+                let (offset, _shifter_carry) = self.resolve_operand(offset);
+                let base_val_off = base_val.overflowing_add_signed(offset as i32).0;
+                self.cpu.set_reg(base, base_val_off);
+                Ok(base_val_off)
+            }
+            Address::PostIndex { base, offset } => {
+                let base_val = self.cpu.get_reg(base);
+                let (offset, _shifter_carry) = self.resolve_operand(offset);
+                let base_off = base_val.overflowing_add_signed(offset as i32).0;
+                self.cpu.set_reg(base, base_off);
+                Ok(base_val)
+            }
+        }
+    }
 
+    fn execute_memory_op(&mut self, op: MemOp, rd: Reg, addr: Address) -> EmuResult<()> {
+        let addr = self.resolve_address(addr)?;
         match op {
             MemOp::ldr => {
-                let word_offset = lit_addr % 4;
-                let (word, carry) = shifter::ror(
-                    self.memory.read_word(lit_addr - word_offset)?,
-                    word_offset as u8,
+                let word_offset = addr % 4;
+                let (word, _) = shifter::ror(
+                    self.memory.read_word(addr - word_offset)?,
+                    8 * word_offset as u8,
                     false,
                 );
-                self.cpu.flags.c = carry;
                 self.cpu.set_reg(rd, word);
             }
-            MemOp::ldrb => self
-                .cpu
-                .set_reg(rd, self.memory.read_byte(lit_addr)? as u32),
+            MemOp::ldrb => {
+                let x = self.memory.read_byte(addr)?;
+                self.cpu.set_reg(rd, x as u32);
+            }
             MemOp::str => {
                 let x = self.cpu.get_reg(rd);
-                self.memory.write_word(lit_addr, x)?;
+                self.memory.write_word(addr, x)?;
             }
             MemOp::strb => {
                 let x = self.cpu.get_reg(rd);
-                self.memory.write_byte(lit_addr, x as u8)?;
+                self.memory.write_byte(addr, x as u8)?;
             }
         };
         Ok(())

@@ -247,12 +247,7 @@ pub enum Op {
         rn: Reg,
     },
     /// Single data transfer instructions.
-    Mem {
-        op: MemOp,
-        rd: Reg,
-        addr: Address,
-        write_back: bool,
-    },
+    Mem { op: MemOp, rd: Reg, addr: Address },
     /// Block data transfer instructions.
     Block {
         op: BlockOp,

@@ -27,3 +27,18 @@ impl ExtractBits for u32 {
         (self >> lo) & (u32::MAX >> (31 - (hi - lo)))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_extract_bits_u32_single() {
+        assert_eq!(1, 0b1101.bit(2));
+    }
+
+    #[test]
+    fn test_extract_bits_u32_multiple() {
+        assert_eq!(0b111, 0b00111100.bits(4, 2));
+    }
+}
