@@ -224,11 +224,9 @@ impl<const MEMSIZE: u32> ArmEmulator<MEMSIZE> {
 
     fn resolve_address(&mut self, addr: Address) -> EmuResult<u32> {
         match addr {
-            Address::Label(_) => {
-                return Err(EmuError::Internal(String::from(
-                    "emulator does not support labels as addresses",
-                )));
-            }
+            Address::Label(_) => Err(EmuError::Internal(String::from(
+                "emulator does not support labels as addresses",
+            ))),
             Address::Imm { base, offset } => {
                 let base = self.cpu.get_reg(base);
                 let (offset, _shifter_carry) = self.resolve_operand(offset);
