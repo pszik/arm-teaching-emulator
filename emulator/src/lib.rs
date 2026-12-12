@@ -129,6 +129,8 @@ impl<const MEMSIZE: u32> ArmEmulator<MEMSIZE> {
             Op::DataAlu { op, s, rd, rn, op2 } => self.execute_alu_op(op, s, rd, rn, op2),
             Op::DataMov { op, s, rd, op2 } => self.execute_mov_op(op, s, rd, op2),
             Op::DataCmp { op, rn, op2 } => self.execute_cmp_op(op, rn, op2),
+            Op::Mul { s, rd, rm, rs } => self.execute_mul_op(s, rd, rm, rs),
+            Op::Mla { s, rd, rm, rs, rn } => self.execute_mla_op(s, rd, rm, rs, rn),
             Op::Mem { op, rd, addr } => self.execute_memory_op(op, rd, addr)?,
             Op::Branch { link, target } => self.execute_branch_op(target, link),
             _ => todo!(),
@@ -191,6 +193,32 @@ impl<const MEMSIZE: u32> ArmEmulator<MEMSIZE> {
         self.cpu.flags.c = carry;
         if let Some(overflow) = overflow {
             self.cpu.flags.v = overflow;
+        }
+    }
+
+    fn execute_mul_op(&mut self, s: bool, rd: Reg, rm: Reg, rs: Reg) {
+        let x = self.cpu.get_reg(rm);
+        let y = self.cpu.get_reg(rs);
+        self.cpu.set_reg(rd, x * y);
+
+        if s {
+            self.cpu.flags.n = ((x * y) as i32) < 0;
+            self.cpu.flags.z = x * y == 0;
+            self.cpu.flags.c = false;
+        }
+    }
+
+    fn execute_mla_op(&mut self, s: bool, rd: Reg, rm: Reg, rs: Reg, rn: Reg) {
+        let x = self.cpu.get_reg(rm);
+        let y = self.cpu.get_reg(rs);
+
+        let result = x * y + self.cpu.get_reg(rn);
+        self.cpu.set_reg(rd, result);
+
+        if s {
+            self.cpu.flags.n = (result as i32) < 0;
+            self.cpu.flags.z = result == 0;
+            self.cpu.flags.c = false;
         }
     }
 

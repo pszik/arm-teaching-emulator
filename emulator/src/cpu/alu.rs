@@ -25,6 +25,7 @@ pub struct AluOut {
     pub overflow: Option<bool>,
 }
 
+/// Executes a single ALU operation.
 pub fn execute(op: DataAluOp, x: u32, y: u32, shifter_carry: bool) -> AluOut {
     match op {
         DataAluOp::add => arith_op(x, y, false),
