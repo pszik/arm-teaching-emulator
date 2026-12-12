@@ -1,10 +1,12 @@
 [package]
 name = "emulator"
-version = "0.1.0"
+version.workspace = true
 edition = "2024"
+description = "Core emulator implementation"
+documentation = "https://pszik.github.io/arm-teaching-emulator/emulator"
 
 [dependencies]
 common = { path = "../common/" }
 
 [dev-dependencies]
-rstest = "0.29.1"
+rstest = { workspace = true }

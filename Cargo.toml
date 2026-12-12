@@ -1,3 +1,11 @@
 [workspace]
 resolver = "3"
 members = ["common", "emulator"]
+
+[workspace.package]
+version = "0.1.0"
+authors = ["Ian Knight <ian.knight2@nottingham.ac.uk>"]
+
+[workspace.dependencies]
+rstest = "0.29.1"
+
