@@ -70,16 +70,23 @@ impl<const MEMSIZE: usize> ArmEmulator<MEMSIZE> {
             Operand::RegShift(r, sh) => {
                 let base = self.cpu.get_reg(r);
                 match sh {
-                    Shift::lsl(ShiftSize::Imm(size)) => shifter::lsl(base, size),
-                    Shift::lsl(ShiftSize::Reg(r)) => shifter::lsl(base, self.cpu.get_reg(r) as u8),
-                    Shift::lsr(ShiftSize::Imm(size)) => shifter::lsr(base, size),
-                    Shift::lsr(ShiftSize::Reg(r)) => shifter::lsr(base, self.cpu.get_reg(r) as u8),
-                    Shift::asr(ShiftSize::Imm(size)) => shifter::asr(base, size),
-                    Shift::asr(ShiftSize::Reg(r)) => shifter::asr(base, self.cpu.get_reg(r) as u8),
+                    Shift::lsl(ShiftSize::Imm(size)) => shifter::lsl(base, size, self.cpu.flags.c),
+                    Shift::lsl(ShiftSize::Reg(r)) => {
+                        shifter::lsl(base, self.cpu.get_reg(r) as u8, self.cpu.flags.c)
+                    }
+                    Shift::lsr(ShiftSize::Imm(size)) => shifter::lsr(base, size, self.cpu.flags.c),
+                    Shift::lsr(ShiftSize::Reg(r)) => {
+                        shifter::lsr(base, self.cpu.get_reg(r) as u8, self.cpu.flags.c)
+                    }
+                    Shift::asr(ShiftSize::Imm(size)) => shifter::asr(base, size, self.cpu.flags.c),
+                    Shift::asr(ShiftSize::Reg(r)) => {
+                        shifter::asr(base, self.cpu.get_reg(r) as u8, self.cpu.flags.c)
+                    }
                     Shift::ror(ShiftSize::Imm(size)) => shifter::ror(base, size, self.cpu.flags.c),
                     Shift::ror(ShiftSize::Reg(r)) => {
                         shifter::ror(base, self.cpu.get_reg(r) as u8, self.cpu.flags.c)
                     }
+                    Shift::rrx => shifter::rrx(base, self.cpu.flags.c),
                 }
             }
         }
@@ -119,7 +126,12 @@ impl<const MEMSIZE: usize> ArmEmulator<MEMSIZE> {
             Op::DataAlu { op, s, rd, rn, op2 } => self.execute_alu_op(op, s, rd, rn, op2),
             Op::DataMov { op, s, rd, op2 } => self.execute_mov_op(op, s, rd, op2),
             Op::DataCmp { op, rn, op2 } => self.execute_cmp_op(op, rn, op2),
-            Op::Mem { op, rd, addr } => self.execute_memory_op(op, rd, addr)?,
+            Op::Mem {
+                op,
+                rd,
+                addr,
+                write_back: _,
+            } => self.execute_memory_op(op, rd, addr)?,
             Op::Branch { link, target } => self.execute_branch_op(target, link),
             _ => todo!(),
         }

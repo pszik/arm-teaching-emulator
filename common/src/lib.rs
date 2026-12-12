@@ -133,13 +133,6 @@ pub enum DataCmpOp {
 
 #[allow(non_camel_case_types)]
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
-pub enum MulOp {
-    mul,
-    mla,
-}
-
-#[allow(non_camel_case_types)]
-#[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum MemOp {
     ldr,
     ldrb,
@@ -186,6 +179,7 @@ pub enum Shift {
     lsr(ShiftSize),
     asr(ShiftSize),
     ror(ShiftSize),
+    rrx,
 }
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
@@ -244,15 +238,21 @@ pub enum Op {
         op2: Operand,
     },
     /// Multiplication instruction.
-    Mul {
-        op: MulOp,
+    Mul { s: bool, rd: Reg, rm: Reg, rs: Reg },
+    Mla {
+        s: bool,
         rd: Reg,
         rm: Reg,
         rs: Reg,
-        rn: Option<Reg>,
+        rn: Reg,
     },
     /// Single data transfer instructions.
-    Mem { op: MemOp, rd: Reg, addr: Address },
+    Mem {
+        op: MemOp,
+        rd: Reg,
+        addr: Address,
+        write_back: bool,
+    },
     /// Block data transfer instructions.
     Block {
         op: BlockOp,

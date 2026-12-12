@@ -72,12 +72,10 @@ fn decode_multiply(code: u32) -> Op {
     let rn = Reg::try_from(code.bits(15, 12)).expect("4 bits must map to a register");
     let rs = Reg::try_from(code.bits(11, 8)).expect("4 bits must map to a register");
     let rm = Reg::try_from(code.bits(3, 0)).expect("4 bits must map to a register");
-    Op::Mul {
-        op: if a { MulOp::mla } else { MulOp::mul },
-        rd,
-        rm,
-        rs,
-        rn: if a { Some(rn) } else { None },
+    if a {
+        Op::Mla { s, rd, rm, rs, rn }
+    } else {
+        Op::Mul { s, rd, rm, rs }
     }
 }
 
@@ -111,11 +109,14 @@ fn decode_memory(code: u32) -> Op {
         // register offset
         let rm = Reg::try_from(code.bits(3, 0)).expect("4 bits must map to a register");
         let shift_size = (code.bits(11, 7)) as u8;
-        let shift = match code.bits(6, 5) {
-            0 => Shift::lsl(ShiftSize::Imm(shift_size)),
-            1 => Shift::lsr(ShiftSize::Imm(shift_size)),
-            2 => Shift::asr(ShiftSize::Imm(shift_size)),
-            3 => Shift::ror(ShiftSize::Imm(shift_size)),
+        let shift = match (code.bits(6, 5), shift_size) {
+            (0, _) => Shift::lsl(ShiftSize::Imm(shift_size)),
+            (1, 0) => Shift::lsr(ShiftSize::Imm(32)),
+            (1, _) => Shift::lsr(ShiftSize::Imm(shift_size)),
+            (2, 0) => Shift::asr(ShiftSize::Imm(32)),
+            (2, _) => Shift::asr(ShiftSize::Imm(shift_size)),
+            (3, 0) => Shift::rrx,
+            (3, _) => Shift::ror(ShiftSize::Imm(shift_size)),
             _ => panic!("2 bits can only take values 0..3"),
         };
         Address::Imm {
@@ -124,7 +125,12 @@ fn decode_memory(code: u32) -> Op {
         }
     };
 
-    Op::Mem { op, rd, addr }
+    Op::Mem {
+        op,
+        rd,
+        addr,
+        write_back,
+    }
 }
 
 fn decode_block(code: u32) -> Op {
