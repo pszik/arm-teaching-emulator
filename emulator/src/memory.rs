@@ -44,7 +44,7 @@ impl<const MEMSIZE: u32> Memory<MEMSIZE> {
     pub fn read_byte(&self, addr: u32) -> EmuResult<u8> {
         if addr >= MEMSIZE {
             return Err(EmuError::AddrOutOfRange {
-                addr: addr,
+                addr,
                 memsize: MEMSIZE,
             });
         }
@@ -59,7 +59,7 @@ impl<const MEMSIZE: u32> Memory<MEMSIZE> {
     pub fn write_byte(&mut self, addr: u32, byte: u8) -> EmuResult<()> {
         if addr >= MEMSIZE {
             return Err(EmuError::AddrOutOfRange {
-                addr: addr,
+                addr,
                 memsize: MEMSIZE,
             });
         }
@@ -76,7 +76,7 @@ impl<const MEMSIZE: u32> Memory<MEMSIZE> {
     pub fn read_word(&self, addr: u32) -> EmuResult<u32> {
         if addr + 3 >= MEMSIZE {
             return Err(EmuError::AddrOutOfRange {
-                addr: addr,
+                addr,
                 memsize: MEMSIZE,
             });
         }
@@ -98,7 +98,7 @@ impl<const MEMSIZE: u32> Memory<MEMSIZE> {
     pub fn write_word(&mut self, addr: u32, word: u32) -> EmuResult<()> {
         if addr >= MEMSIZE {
             return Err(EmuError::AddrOutOfRange {
-                addr: addr,
+                addr,
                 memsize: MEMSIZE,
             });
         }

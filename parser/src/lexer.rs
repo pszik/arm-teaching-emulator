@@ -27,8 +27,8 @@ pub enum AsmToken<'src> {
     Equals,
     #[regex(r"[a-zA-Z_.][a-zA-Z0-9_]*")]
     Ident(&'src str),
-    #[regex(r"0x[0-9a-fA-F]+|[0-9]+")]
-    Number(&'src str),
+    #[regex(r"0x[0-9a-fA-F]+|[0-9]+", |lex| lex.slice().parse::<u32>().unwrap())]
+    Number(u32),
     #[regex(r"\r?\n")]
     Newline,
     Error,

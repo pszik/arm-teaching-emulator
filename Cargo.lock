@@ -212,6 +212,7 @@ name = "parser"
 version = "0.1.0"
 dependencies = [
  "chumsky",
+ "common",
  "logos",
  "rstest",
 ]
