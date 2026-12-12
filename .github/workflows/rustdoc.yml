@@ -1,0 +1,56 @@
+name: Documentation
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Required for the official Pages deployment actions
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Only one deployment at a time; don't cancel one that's mid-publish
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTDOCFLAGS: -D warnings   # fail the build on broken doc links etc.
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check doctests
+        run: cargo test --doc
+        
+      - name: Build documentation
+        run: cargo doc --no-deps --workspace
+
+      - name: Add redirect from site root to the crate docs
+        run: |
+          CRATE=$(cargo metadata --no-deps --format-version 1 \
+            | jq -r 'armemu | gsub("-"; "_")')
+          echo "<meta http-equiv=\"refresh\" content=\"0; url=${CRATE}/index.html\">" \
+            > target/doc/index.html
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: target/doc
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
