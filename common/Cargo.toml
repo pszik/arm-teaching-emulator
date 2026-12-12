@@ -1,6 +1,7 @@
 [package]
 name = "common"
 version.workspace = true
+authors.workspace = true
 edition = "2024"
 description = "Common data definitions for the emulator"
 documentation = "https://pszik.github.io/arm-teaching-emulator/common"
