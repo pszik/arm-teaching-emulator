@@ -13,6 +13,8 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
+use std::fmt::Display;
+
 use chumsky::prelude::*;
 use logos::Logos;
 
@@ -38,7 +40,7 @@ pub enum AsmToken<'src> {
     #[token("#")]
     Hash,
     #[token("'")]
-    Tick,
+    Apostrophe,
     #[token("=")]
     Equals,
     #[regex(r"[a-zA-Z_.][a-zA-Z0-9_]*")]
@@ -48,6 +50,27 @@ pub enum AsmToken<'src> {
     #[regex(r"\r?\n")]
     Newline,
     Error,
+}
+
+impl<'src> Display for AsmToken<'src> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            AsmToken::LBracket => write!(f, "left square bracket"),
+            AsmToken::RBracket => write!(f, "right square bracket"),
+            AsmToken::LBrace => write!(f, "left curly brace"),
+            AsmToken::RBrace => write!(f, "right curly brace"),
+            AsmToken::Comma => write!(f, "comma"),
+            AsmToken::Colon => write!(f, "colon"),
+            AsmToken::Minus => write!(f, "dash"),
+            AsmToken::Hash => write!(f, "#"),
+            AsmToken::Apostrophe => write!(f, "apostrophe"),
+            AsmToken::Equals => write!(f, "="),
+            AsmToken::Ident(txt) => write!(f, "'{txt}'"),
+            AsmToken::Number(n) => write!(f, "{n}"),
+            AsmToken::Newline => write!(f, "newline"),
+            AsmToken::Error => write!(f, "error token"),
+        }
+    }
 }
 
 fn lex_to_number(lex: &str) -> Option<u32> {
