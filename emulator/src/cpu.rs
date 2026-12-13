@@ -1,3 +1,5 @@
+//! The CPU tracks the current state of the emulator's registers and flags.
+
 // This file is part of arm-teaching-emulator.
 //
 // arm-teaching-emulator is free software: you can redistribute it and/or modify it under the terms
@@ -16,11 +18,16 @@ pub mod shifter;
 
 use common::Reg;
 
+/// Container for CPU flag values.
 #[derive(Debug, Copy, Clone, Default)]
 pub struct Flags {
+    /// Negative flag
     pub n: bool,
+    /// Zero flag
     pub z: bool,
+    /// Carry flag
     pub c: bool,
+    /// Overflow flag
     pub v: bool,
 }
 

@@ -11,6 +11,7 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
+/// Generates a parser function called `$name` with return type `$ret`.
 #[macro_export]
 macro_rules! asm_parser {
     (pub $name:ident -> $ret:ty $body:block) => {

@@ -13,6 +13,7 @@
 
 use std::fmt::Display;
 
+/// A [`std::result::Result`] using [`EmuError`] as the error type.
 pub type EmuResult<T> = Result<T, EmuError>;
 
 /// Represents a specific kind of emulator error.

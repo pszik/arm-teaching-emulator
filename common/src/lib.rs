@@ -237,8 +237,9 @@ pub enum Op {
         rn: Reg,
         op2: Operand,
     },
-    /// Multiplication instruction.
+    /// Multiply instruction.
     Mul { s: bool, rd: Reg, rm: Reg, rs: Reg },
+    /// Multiply-with-add instruction.
     Mla {
         s: bool,
         rd: Reg,

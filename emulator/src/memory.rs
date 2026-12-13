@@ -37,9 +37,6 @@ impl<const MEMSIZE: u32> Memory<MEMSIZE> {
     }
 
     /// Returns the single byte at the specified address.
-    ///
-    /// # Panics
-    /// If the given address is higher than the highest address in this memory.
     #[inline]
     pub fn read_byte(&self, addr: u32) -> EmuResult<u8> {
         if addr >= MEMSIZE {
@@ -52,9 +49,6 @@ impl<const MEMSIZE: u32> Memory<MEMSIZE> {
     }
 
     /// Sets the value of the single byte at the specified address.
-    ///
-    /// # Panics
-    /// If the given address is higher than the highest address in this memory.
     #[inline]
     pub fn write_byte(&mut self, addr: u32, byte: u8) -> EmuResult<()> {
         if addr >= MEMSIZE {
@@ -70,9 +64,6 @@ impl<const MEMSIZE: u32> Memory<MEMSIZE> {
     /// Returns the four bytes beginning at the specified address as a 32-bit integer.
     ///
     /// This method assumes *little-endian* encoding.
-    ///
-    /// # Panics
-    /// If any of the requested addresses are higher than the highest address in this memory.
     pub fn read_word(&self, addr: u32) -> EmuResult<u32> {
         if addr + 3 >= MEMSIZE {
             return Err(EmuError::AddrOutOfRange {
@@ -92,9 +83,6 @@ impl<const MEMSIZE: u32> Memory<MEMSIZE> {
     /// Sets the four bytes beginning at the specified address based on the value of a 32-bit integer.
     ///
     /// This method assumes *little-endian* encoding.
-    ///
-    /// # Panics
-    /// If any of the requested addresses are higher than the highest address in this memory.
     pub fn write_word(&mut self, addr: u32, word: u32) -> EmuResult<()> {
         if addr >= MEMSIZE {
             return Err(EmuError::AddrOutOfRange {

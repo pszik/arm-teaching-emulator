@@ -1,3 +1,5 @@
+//! The decoder interprets bit patterns as ARM instructions.
+
 // This file is part of arm-teaching-emulator.
 //
 // arm-teaching-emulator is free software: you can redistribute it and/or modify it under the terms

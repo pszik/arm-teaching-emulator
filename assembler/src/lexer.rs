@@ -1,3 +1,5 @@
+//! The lexer converts program text into a sequence of tokens.
+
 // This file is part of arm-teaching-emulator.
 //
 // arm-teaching-emulator is free software: you can redistribute it and/or modify it under the terms
@@ -14,6 +16,7 @@
 use chumsky::prelude::*;
 use logos::Logos;
 
+/// Tokens that can be encountered in an assembly file.
 #[derive(Logos, Debug, Copy, Clone, PartialEq)]
 #[logos(skip r"[ \t]+")]
 #[logos(skip r"[;@][^\n]*?\n")]
@@ -47,6 +50,7 @@ pub enum AsmToken<'src> {
     Error,
 }
 
+/// Turns the input text into a vector of tokens.
 pub fn lex<'src>(input: &'src str) -> Vec<Spanned<AsmToken<'src>>> {
     AsmToken::lexer(input)
         .spanned()

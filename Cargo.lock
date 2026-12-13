@@ -27,6 +27,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "assembler"
+version = "0.1.0"
+dependencies = [
+ "chumsky",
+ "common",
+ "logos",
+ "rstest",
+]
+
+[[package]]
 name = "cc"
 version = "1.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -205,16 +215,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2e5a6c098c7a3b6547378093f5cc30bc54fd361ce711e05293a5cc589562739b"
 dependencies = [
  "memchr",
-]
-
-[[package]]
-name = "parser"
-version = "0.1.0"
-dependencies = [
- "chumsky",
- "common",
- "logos",
- "rstest",
 ]
 
 [[package]]

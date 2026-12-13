@@ -1,3 +1,5 @@
+//! Provides funtions to parse assembly files.
+
 // This file is part of arm-teaching-emulator.
 //
 // arm-teaching-emulator is free software: you can redistribute it and/or modify it under the terms
@@ -11,15 +13,14 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
-pub mod atoms;
-pub mod lexer;
-mod macros;
+mod atoms;
 
-use crate::{atoms::*, lexer::AsmToken};
+use crate::{asm_parser, lexer::*};
+use atoms::*;
 use chumsky::{input::ValueInput, prelude::*};
 use common::*;
 
-type Err<'src> = extra::Err<Rich<'src, AsmToken<'src>>>;
+pub type Err<'src> = extra::Err<Rich<'src, AsmToken<'src>>>;
 
 asm_parser!(pub shift_size -> ShiftSize {
     choice((
@@ -89,6 +90,7 @@ asm_parser!(pub instr -> Instr {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lexer;
 
     #[test]
     fn test_alu_instr() {

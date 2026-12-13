@@ -58,6 +58,7 @@ impl<const MEMSIZE: u32> ArmEmulator<MEMSIZE> {
         self.memory.read_word(addr)
     }
 
+    /// Runs a single fetch-decode-execute cycle.
     pub fn cycle(&mut self) -> EmuResult<()> {
         let code = self.fetch()?;
         self.cpu.set_reg(Reg::pc, self.cpu.get_reg(Reg::pc) + 4);
@@ -117,9 +118,8 @@ impl<const MEMSIZE: u32> ArmEmulator<MEMSIZE> {
 
     /// Runs the given instruction.
     ///
-    /// If the instruction has a condition code that is not [`CondCode::al`], the condition is
-    /// checked and if it is not met, execution is skipped. Otherwise, the instruction is executed and
-    /// registers are updated appropriately.
+    /// The instruction's condition code is checked and if it is not met, execution is skipped.
+    /// Otherwise, the instruction is executed and the emulator state is updated appropriately.
     pub fn execute(&mut self, instr: Instr) -> EmuResult<()> {
         if !self.is_cond_met(instr.cc) {
             return Ok(());

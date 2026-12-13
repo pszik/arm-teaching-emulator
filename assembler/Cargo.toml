@@ -1,5 +1,5 @@
 [package]
-name = "parser"
+name = "assembler"
 edition = "2024"
 version.workspace = true
 authors.workspace = true
