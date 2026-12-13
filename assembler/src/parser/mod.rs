@@ -14,13 +14,29 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 mod atoms;
+mod mnemonics;
 
-use crate::{asm_parser, lexer::*};
+use crate::{asm_parser, lexer::*, parser::mnemonics::*};
 use atoms::*;
 use chumsky::{input::ValueInput, prelude::*};
 use common::*;
 
 pub type Err<'src> = extra::Err<Rich<'src, AsmToken<'src>>>;
+
+asm_parser!(pub mnemonic -> Mnemonic {
+    select!{AsmToken::Ident(txt) => txt}.try_map(|txt, span| {
+        decompose(txt).map_err(|_| {
+            Rich::custom(span, format!("unknown instruction '{txt}'"))
+        })
+    })
+});
+
+pub fn mnemonic_of_shape<'src, I>(shape: Shape) -> impl Parser<'src, I, Mnemonic, Err<'src>>
+where
+    I: ValueInput<'src, Token = AsmToken<'src>, Span = SimpleSpan>,
+{
+    mnemonic().filter(move |m| shape == m.op.into())
+}
 
 asm_parser!(pub shift_size -> ShiftSize {
     choice((
@@ -49,42 +65,38 @@ asm_parser!(pub shift -> Shift {
 
 asm_parser!(pub operand -> Operand {
     choice((
-        imm().map(Operand::Imm),
+        reg().then_ignore(just(AsmToken::Comma)).then(shift()).map(|(r, s)| Operand::RegShift(r, s)),
         reg().map(Operand::Reg),
-        reg().then(shift()).map(|(r, s)| Operand::RegShift(r, s)),
+        imm().map(Operand::Imm),
     ))
 });
 
 asm_parser!(pub alu_instr -> Instr {
-    alu_op()
-        .then(s())
-        .then(cc())
+    mnemonic_of_shape(Shape::Alu)
         .then(reg())
         .then_ignore(just(AsmToken::Comma))
         .then(reg())
         .then_ignore(just(AsmToken::Comma))
         .then(operand())
-        .map(|(((((op, s), cond), rd), rn), op2)| Instr {
-            cc: cond,
-            op: Op::DataAlu { op, s, rd, rn, op2 },
+        .try_map(|(((m, rd), rn), op2), span| match m.op {
+            Opcode::Alu(op) => Ok(Instr { cc: m.cond, op: Op::DataAlu { op, s: m.s, rd, rn, op2 } }),
+            _ => Err(Rich::custom(span, "invalid arguments for instruction"))
         })
 });
 
 asm_parser!(pub mov_instr -> Instr {
-    mov_op()
-        .then(s())
-        .then(cc())
+    mnemonic_of_shape(Shape::Mov)
         .then(reg())
         .then_ignore(just(AsmToken::Comma))
         .then(operand())
-        .map(|((((op, s), cond), rd), op2)| Instr {
-            cc: cond,
-            op: Op::DataMov { op, s, rd, op2 },
-        })
+        .try_map(|((m, rd), op2), span| match m.op {
+            Opcode::Mov(op) => Ok(Instr { cc: m.cond, op: Op::DataMov { op, s: m.s, rd, op2 } }),
+            _ => Err(Rich::custom(span, "invalid arguments for instruction"))
+        } )
 });
 
 asm_parser!(pub instr -> Instr {
-    choice((alu_instr(), mov_instr()))
+    mnemonic().rewind().ignore_then(choice((alu_instr(), mov_instr())))
 });
 
 #[cfg(test)]

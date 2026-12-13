@@ -13,7 +13,7 @@
 
 use crate::{asm_parser, lexer::AsmToken, parser::Err};
 use chumsky::{input::ValueInput, prelude::*};
-use common::{CondCode, DataAluOp, DataMovOp, Reg};
+use common::Reg;
 
 asm_parser!(pub imm -> u32 {
     just(AsmToken::Hash).ignore_then(select! {AsmToken::Number(n)=>n})
@@ -42,50 +42,4 @@ asm_parser!(pub reg -> Reg {
         AsmToken::Ident("lr") => Reg::lr,
         AsmToken::Ident("pc") => Reg::pc,
     }
-});
-
-asm_parser!(pub s -> bool{
-    choice((just(AsmToken::Ident("s")).to(true), empty().to(false)))
-});
-
-asm_parser!(pub cc -> CondCode {
-    select! {
-        AsmToken::Ident("eq") => CondCode::eq,
-        AsmToken::Ident("ne") => CondCode::ne,
-        AsmToken::Ident("ge") => CondCode::ge,
-        AsmToken::Ident("gt") => CondCode::gt,
-        AsmToken::Ident("lt") => CondCode::lt,
-        AsmToken::Ident("le") => CondCode::le,
-        AsmToken::Ident("hi") => CondCode::hi,
-        AsmToken::Ident("ls") => CondCode::ls,
-        AsmToken::Ident("cs") => CondCode::cs,
-        AsmToken::Ident("hs") => CondCode::hs,
-        AsmToken::Ident("cc") => CondCode::cc,
-        AsmToken::Ident("lo") => CondCode::lo,
-        AsmToken::Ident("mi") => CondCode::mi,
-        AsmToken::Ident("pl") => CondCode::pl,
-        AsmToken::Ident("vs") => CondCode::vs,
-        AsmToken::Ident("vc") => CondCode::vc,
-        AsmToken::Ident("al") => CondCode::al,
-    }
-    .or(empty().to(CondCode::al))
-});
-
-asm_parser!(pub alu_op -> DataAluOp {
-    select! {
-        AsmToken::Ident("add") => DataAluOp::add,
-        AsmToken::Ident("sub") => DataAluOp::sub,
-        AsmToken::Ident("rsb") => DataAluOp::rsb,
-        AsmToken::Ident("and") => DataAluOp::and,
-        AsmToken::Ident("orr") => DataAluOp::orr,
-        AsmToken::Ident("eor") => DataAluOp::eor,
-        AsmToken::Ident("bic") => DataAluOp::bic,
-    }
-});
-
-asm_parser!(pub mov_op -> DataMovOp {
-    choice((
-        just(AsmToken::Ident("mov")).to(DataMovOp::mov),
-        just(AsmToken::Ident("mvn")).to(DataMovOp::mvn),
-    ))
 });
