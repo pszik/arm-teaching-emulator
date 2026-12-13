@@ -14,6 +14,8 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
+use std::collections::{BTreeMap, HashMap};
+
 pub mod bits;
 pub mod errors;
 
@@ -259,4 +261,21 @@ pub enum Op {
     },
     /// Control transfer.
     Branch { link: bool, target: u32 },
+}
+
+/// An image consists of all the binary data required to populate an emulator's memory
+/// before running a program.
+#[derive(Debug, Clone)]
+pub struct Image {
+    /// Data to be comped into memory.
+    ///
+    /// Individual elements map an address to the bytes that should be stored at
+    /// that address.
+    pub bytes: Vec<(u32, Vec<u32>)>,
+    /// Instructions mapped to their locations in memory.
+    pub code: BTreeMap<u32, u32>,
+    /// Mapping of named memory locations.
+    pub symbols: HashMap<String, u32>,
+    /// Program entry point.
+    pub entry: u32,
 }

@@ -16,7 +16,7 @@
 mod atoms;
 mod mnemonics;
 
-use crate::{asm_parser, errors::AsmResult, lexer, lexer::*, parser::mnemonics::*};
+use crate::{asm_parser, lexer, lexer::*, parser::mnemonics::*};
 use atoms::*;
 use chumsky::{input::ValueInput, prelude::*};
 use common::*;
@@ -24,9 +24,9 @@ use common::*;
 pub type Err<'src> = extra::Err<Rich<'src, AsmToken<'src>>>;
 
 /// Attempt to parse the provided input as an entire assembly program.
-pub fn parse_program<'src>(
+pub fn parse_program(
     filename: &str,
-    program_text: &'src str,
+    program_text: &str,
 ) -> Result<Vec<(Option<String>, Instr)>, Vec<String>> {
     let eoi = (program_text.len()..program_text.len()).into();
     let tokens = lexer::lex(program_text);
