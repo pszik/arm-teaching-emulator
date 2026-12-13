@@ -1,19 +1,25 @@
-use crate::Err;
-use crate::lexer::AsmToken;
+// This file is part of arm-teaching-emulator.
+//
+// arm-teaching-emulator is free software: you can redistribute it and/or modify it under the terms
+// of the GNU General Public License as published by the Free Software Foundation,
+// either version 3 of the License, or (at your option) any later version.
+//
+// arm-teaching-emulator is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+// without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
+// PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
+// If not, see <https://www.gnu.org/licenses/>.
+
+use crate::{Err, asm_parser, lexer::AsmToken};
 use chumsky::{input::ValueInput, prelude::*};
-use common::{CondCode, DataAluOp, Reg};
+use common::{CondCode, DataAluOp, DataMovOp, Reg};
 
-pub fn imm<'src, I>() -> impl Parser<'src, I, u32, Err<'src>>
-where
-    I: ValueInput<'src, Token = AsmToken<'src>, Span = SimpleSpan>,
-{
+asm_parser!(pub imm -> u32 {
     just(AsmToken::Hash).ignore_then(select! {AsmToken::Number(n)=>n})
-}
+});
 
-pub fn reg<'src, I>() -> impl Parser<'src, I, Reg, Err<'src>>
-where
-    I: ValueInput<'src, Token = AsmToken<'src>, Span = SimpleSpan>,
-{
+asm_parser!(pub reg -> Reg {
     select! {
         AsmToken::Ident("r0") => Reg::r0,
         AsmToken::Ident("r1") => Reg::r1,
@@ -36,19 +42,13 @@ where
         AsmToken::Ident("lr") => Reg::lr,
         AsmToken::Ident("pc") => Reg::pc,
     }
-}
+});
 
-pub fn s<'src, I>() -> impl Parser<'src, I, bool, Err<'src>>
-where
-    I: ValueInput<'src, Token = AsmToken<'src>, Span = SimpleSpan>,
-{
-    just(AsmToken::Ident("s")).to(true).or(empty().to(false))
-}
+asm_parser!(pub s -> bool{
+    choice((just(AsmToken::Ident("s")).to(true), empty().to(false)))
+});
 
-pub fn cc<'src, I>() -> impl Parser<'src, I, CondCode, Err<'src>>
-where
-    I: ValueInput<'src, Token = AsmToken<'src>, Span = SimpleSpan>,
-{
+asm_parser!(pub cc -> CondCode {
     select! {
         AsmToken::Ident("eq") => CondCode::eq,
         AsmToken::Ident("ne") => CondCode::ne,
@@ -69,12 +69,9 @@ where
         AsmToken::Ident("al") => CondCode::al,
     }
     .or(empty().to(CondCode::al))
-}
+});
 
-pub fn alu_op<'src, I>() -> impl Parser<'src, I, DataAluOp, Err<'src>>
-where
-    I: ValueInput<'src, Token = AsmToken<'src>, Span = SimpleSpan>,
-{
+asm_parser!(pub alu_op -> DataAluOp {
     select! {
         AsmToken::Ident("add") => DataAluOp::add,
         AsmToken::Ident("sub") => DataAluOp::sub,
@@ -84,4 +81,11 @@ where
         AsmToken::Ident("eor") => DataAluOp::eor,
         AsmToken::Ident("bic") => DataAluOp::bic,
     }
-}
+});
+
+asm_parser!(pub mov_op -> DataMovOp {
+    choice((
+        just(AsmToken::Ident("mov")).to(DataMovOp::mov),
+        just(AsmToken::Ident("mvn")).to(DataMovOp::mvn),
+    ))
+});

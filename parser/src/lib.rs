@@ -1,5 +1,19 @@
+// This file is part of arm-teaching-emulator.
+//
+// arm-teaching-emulator is free software: you can redistribute it and/or modify it under the terms
+// of the GNU General Public License as published by the Free Software Foundation,
+// either version 3 of the License, or (at your option) any later version.
+//
+// arm-teaching-emulator is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+// without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
+// PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
+// If not, see <https://www.gnu.org/licenses/>.
+
 pub mod atoms;
 pub mod lexer;
+mod macros;
 
 use crate::{atoms::*, lexer::AsmToken};
 use chumsky::{input::ValueInput, prelude::*};
@@ -7,20 +21,15 @@ use common::*;
 
 type Err<'src> = extra::Err<Rich<'src, AsmToken<'src>>>;
 
-fn shift_size<'src, I>() -> impl Parser<'src, I, ShiftSize, Err<'src>>
-where
-    I: ValueInput<'src, Token = AsmToken<'src>, Span = SimpleSpan>,
-{
+asm_parser!(pub shift_size -> ShiftSize {
     choice((
         imm().map(|n| ShiftSize::Imm(n as u8)),
         reg().map(ShiftSize::Reg),
     ))
-}
 
-fn shift<'src, I>() -> impl Parser<'src, I, Shift, Err<'src>>
-where
-    I: ValueInput<'src, Token = AsmToken<'src>, Span = SimpleSpan>,
-{
+});
+
+asm_parser!(pub shift -> Shift {
     choice((
         just(AsmToken::Ident("lsl"))
             .ignore_then(shift_size())
@@ -35,23 +44,17 @@ where
             .ignore_then(shift_size())
             .map(Shift::ror),
     ))
-}
+});
 
-fn operand<'src, I>() -> impl Parser<'src, I, Operand, Err<'src>>
-where
-    I: ValueInput<'src, Token = AsmToken<'src>, Span = SimpleSpan>,
-{
+asm_parser!(pub operand -> Operand {
     choice((
         imm().map(Operand::Imm),
         reg().map(Operand::Reg),
         reg().then(shift()).map(|(r, s)| Operand::RegShift(r, s)),
     ))
-}
+});
 
-pub fn alu_instr<'src, I>() -> impl Parser<'src, I, Instr, Err<'src>>
-where
-    I: ValueInput<'src, Token = AsmToken<'src>, Span = SimpleSpan>,
-{
+asm_parser!(pub alu_instr -> Instr {
     alu_op()
         .then(s())
         .then(cc())
@@ -60,14 +63,28 @@ where
         .then(reg())
         .then_ignore(just(AsmToken::Comma))
         .then(operand())
-        .map(|(((((op, s), cond), rd), rn), op2)| {
-            let operation = Op::DataAlu { op, s, rd, rn, op2 };
-            Instr {
-                cc: cond,
-                op: operation,
-            }
+        .map(|(((((op, s), cond), rd), rn), op2)| Instr {
+            cc: cond,
+            op: Op::DataAlu { op, s, rd, rn, op2 },
         })
-}
+});
+
+asm_parser!(pub mov_instr -> Instr {
+    mov_op()
+        .then(s())
+        .then(cc())
+        .then(reg())
+        .then_ignore(just(AsmToken::Comma))
+        .then(operand())
+        .map(|((((op, s), cond), rd), op2)| Instr {
+            cc: cond,
+            op: Op::DataMov { op, s, rd, op2 },
+        })
+});
+
+asm_parser!(pub instr -> Instr {
+    choice((alu_instr(), mov_instr()))
+});
 
 #[cfg(test)]
 mod tests {
@@ -81,7 +98,7 @@ mod tests {
         let tokens = lexer::lex(text);
         let input = tokens.as_slice().map(eoi, |tok| (&tok.inner, &tok.span));
 
-        let result = alu_instr().parse(input).into_result();
+        let result = instr().parse(input).into_result();
         let expected = Instr {
             cc: CondCode::al,
             op: Op::DataAlu {
@@ -90,6 +107,30 @@ mod tests {
                 rd: Reg::r0,
                 rn: Reg::r1,
                 op2: Operand::Imm(5),
+            },
+        };
+        match result {
+            Err(e) => panic!("{:?}", e),
+            Ok(actual) => assert_eq!(expected, actual),
+        }
+    }
+
+    #[test]
+    fn test_mov_instr() {
+        let text = "movne fp, r0, lsl #1";
+        let eoi = (text.len()..text.len()).into();
+
+        let tokens = lexer::lex(text);
+        let input = tokens.as_slice().map(eoi, |tok| (&tok.inner, &tok.span));
+
+        let result = instr().parse(input).into_result();
+        let expected = Instr {
+            cc: CondCode::ne,
+            op: Op::DataMov {
+                op: DataMovOp::mov,
+                s: false,
+                rd: Reg::fp,
+                op2: Operand::RegShift(Reg::r0, Shift::lsl(ShiftSize::Imm(1))),
             },
         };
         match result {
