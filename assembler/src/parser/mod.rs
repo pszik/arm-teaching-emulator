@@ -26,7 +26,7 @@ pub type Err<'src> = extra::Err<Rich<'src, AsmToken<'src>>>;
 asm_parser!(pub mnemonic -> Mnemonic {
     select!{AsmToken::Ident(txt) => txt}.try_map(|txt, span| {
         decompose(txt).map_err(|_| {
-            Rich::custom(span, format!("unknown instruction '{txt}'"))
+            Rich::custom(span, format!("unknown instruction mnemonic '{txt}'"))
         })
     })
 });
@@ -35,7 +35,7 @@ pub fn mnemonic_of_shape<'src, I>(shape: Shape) -> impl Parser<'src, I, Mnemonic
 where
     I: ValueInput<'src, Token = AsmToken<'src>, Span = SimpleSpan>,
 {
-    mnemonic().filter(move |m| shape == m.op.into())
+    mnemonic().filter(move |m| shape == Shape::from(m.op))
 }
 
 asm_parser!(pub shift_size -> ShiftSize {
@@ -43,7 +43,6 @@ asm_parser!(pub shift_size -> ShiftSize {
         imm().map(|n| ShiftSize::Imm(n as u8)),
         reg().map(ShiftSize::Reg),
     ))
-
 });
 
 asm_parser!(pub shift -> Shift {
@@ -60,12 +59,13 @@ asm_parser!(pub shift -> Shift {
         just(AsmToken::Ident("ror"))
             .ignore_then(shift_size())
             .map(Shift::ror),
+        just(AsmToken::Ident("rrx")).to(Shift::rrx)
     ))
 });
 
 asm_parser!(pub operand -> Operand {
     choice((
-        reg().then_ignore(just(AsmToken::Comma)).then(shift()).map(|(r, s)| Operand::RegShift(r, s)),
+        reg().then_ignore(comma()).then(shift()).map(|(r, s)| Operand::RegShift(r, s)),
         reg().map(Operand::Reg),
         imm().map(Operand::Imm),
     ))
@@ -74,29 +74,65 @@ asm_parser!(pub operand -> Operand {
 asm_parser!(pub alu_instr -> Instr {
     mnemonic_of_shape(Shape::Alu)
         .then(reg())
-        .then_ignore(just(AsmToken::Comma))
+        .then_ignore(comma())
         .then(reg())
-        .then_ignore(just(AsmToken::Comma))
+        .then_ignore(comma())
         .then(operand())
         .try_map(|(((m, rd), rn), op2), span| match m.op {
             Opcode::Alu(op) => Ok(Instr { cc: m.cond, op: Op::DataAlu { op, s: m.s, rd, rn, op2 } }),
-            _ => Err(Rich::custom(span, "invalid arguments for instruction"))
+            _ => Err(Rich::custom(span, "invalid arguments (expected Rd, Rn, Op2)"))
         })
 });
 
 asm_parser!(pub mov_instr -> Instr {
     mnemonic_of_shape(Shape::Mov)
         .then(reg())
-        .then_ignore(just(AsmToken::Comma))
+        .then_ignore(comma())
         .then(operand())
         .try_map(|((m, rd), op2), span| match m.op {
             Opcode::Mov(op) => Ok(Instr { cc: m.cond, op: Op::DataMov { op, s: m.s, rd, op2 } }),
-            _ => Err(Rich::custom(span, "invalid arguments for instruction"))
+            _ => Err(Rich::custom(span, "invalid arguments (expected Rd, Op2)"))
         } )
 });
 
+asm_parser!(pub cmp_instr -> Instr {
+    mnemonic_of_shape(Shape::Cmp)
+        .then(reg())
+        .then_ignore(comma())
+        .then(operand())
+        .try_map(|((m, rn), op2), span| match m.op {
+            Opcode::Cmp(op) => Ok(Instr { cc: m.cond, op: Op::DataCmp { op, rn, op2 }}),
+            _ => Err(Rich::custom(span, "invalid arguments (expected Rn, Op2)"))
+        })
+});
+
 asm_parser!(pub instr -> Instr {
-    mnemonic().rewind().ignore_then(choice((alu_instr(), mov_instr())))
+    mnemonic().rewind()
+        .ignore_then(
+            choice((
+                alu_instr(),
+                mov_instr(),
+                cmp_instr()
+            ))
+        )
+        .then_ignore(just(AsmToken::Newline).repeated().at_least(1))
+});
+
+asm_parser!(pub label_instr -> (Option<String>, Instr) {
+    select!{ AsmToken::Ident(txt) => String::from(txt) }
+        .then_ignore(just(AsmToken::Colon))
+        .or_not()
+        .then_ignore(just(AsmToken::Newline).or_not())
+        .then(instr())
+});
+
+asm_parser!(pub assembly_file -> Vec<(Option<String>, Instr)> {
+    just(AsmToken::Newline)
+        .repeated()
+        .ignore_then(
+            label_instr().repeated().at_least(1).collect::<Vec<_>>()
+        )
+        .then_ignore(end())
 });
 
 #[cfg(test)]
@@ -106,7 +142,7 @@ mod tests {
 
     #[test]
     fn test_alu_instr() {
-        let text = "add r0, r1, #5";
+        let text = "add r0, r1, #5\n";
         let eoi = (text.len()..text.len()).into();
 
         let tokens = lexer::lex(text);
@@ -131,7 +167,7 @@ mod tests {
 
     #[test]
     fn test_mov_instr() {
-        let text = "movne fp, r0, lsl #1";
+        let text = "movne fp, r0, lsl #1\n";
         let eoi = (text.len()..text.len()).into();
 
         let tokens = lexer::lex(text);

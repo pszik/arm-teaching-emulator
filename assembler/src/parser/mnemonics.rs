@@ -77,6 +77,17 @@ const COND_CODES: &[(&str, CondCode)] = &[
     ("ge", CondCode::ge),
     ("le", CondCode::le),
     ("lt", CondCode::lt),
+    ("hi", CondCode::hi),
+    ("ls", CondCode::ls),
+    ("cs", CondCode::cs),
+    ("hs", CondCode::hs),
+    ("cc", CondCode::cc),
+    ("lo", CondCode::lo),
+    ("mi", CondCode::mi),
+    ("pl", CondCode::pl),
+    ("vs", CondCode::vs),
+    ("vc", CondCode::vc),
+    ("al", CondCode::al),
 ];
 
 type Extras = &'static [(&'static str, Ext)];

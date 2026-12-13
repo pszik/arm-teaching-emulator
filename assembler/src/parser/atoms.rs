@@ -15,31 +15,36 @@ use crate::{asm_parser, lexer::AsmToken, parser::Err};
 use chumsky::{input::ValueInput, prelude::*};
 use common::Reg;
 
+asm_parser!(pub comma -> () {
+    just(AsmToken::Comma).ignored()
+});
+
 asm_parser!(pub imm -> u32 {
     just(AsmToken::Hash).ignore_then(select! {AsmToken::Number(n)=>n})
 });
 
 asm_parser!(pub reg -> Reg {
-    select! {
-        AsmToken::Ident("r0") => Reg::r0,
-        AsmToken::Ident("r1") => Reg::r1,
-        AsmToken::Ident("r2") => Reg::r2,
-        AsmToken::Ident("r3") => Reg::r3,
-        AsmToken::Ident("r4") => Reg::r4,
-        AsmToken::Ident("r5") => Reg::r5,
-        AsmToken::Ident("r6") => Reg::r6,
-        AsmToken::Ident("r7") => Reg::r7,
-        AsmToken::Ident("r8") => Reg::r8,
-        AsmToken::Ident("r9") => Reg::r9,
-        AsmToken::Ident("r10") => Reg::r10,
-        AsmToken::Ident("r11") => Reg::r11,
-        AsmToken::Ident("r12") => Reg::r12,
-        AsmToken::Ident("r13") => Reg::r13,
-        AsmToken::Ident("r14") => Reg::r14,
-        AsmToken::Ident("r15") => Reg::r15,
-        AsmToken::Ident("fp") => Reg::fp,
-        AsmToken::Ident("sp") => Reg::sp,
-        AsmToken::Ident("lr") => Reg::lr,
-        AsmToken::Ident("pc") => Reg::pc,
-    }
+    select! { AsmToken::Ident(r) => r }.try_map(|r, span| match r {
+        "r0" => Ok(Reg::r0),
+        "r1" => Ok(Reg::r1),
+        "r2" => Ok(Reg::r2),
+        "r3" => Ok(Reg::r3),
+        "r4" => Ok(Reg::r4),
+        "r5" => Ok(Reg::r5),
+        "r6" => Ok(Reg::r6),
+        "r7" => Ok(Reg::r7),
+        "r8" => Ok(Reg::r8),
+        "r9" => Ok(Reg::r9),
+        "r10" => Ok(Reg::r10),
+        "r11" => Ok(Reg::r11),
+        "r12" => Ok(Reg::r12),
+        "r13" => Ok(Reg::r13),
+        "r14" => Ok(Reg::r14),
+        "r15" => Ok(Reg::r15),
+        "fp" => Ok(Reg::fp),
+        "sp" => Ok(Reg::sp),
+        "lr" => Ok(Reg::lr),
+        "pc" => Ok(Reg::pc),
+        _ => Err(Rich::custom(span, format!("'{r}' is not a valid register name")))
+    })
 });
