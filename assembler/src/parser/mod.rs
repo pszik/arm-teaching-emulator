@@ -171,13 +171,20 @@ asm_parser!(pub cmp_instr -> Instr {
         })
 });
 
+asm_parser!(pub swi_instr -> Instr {
+    mnemonic_of_shape(Shape::Swi)
+        .then(select! { AsmToken::Number(n) => n })
+        .map(|(m, n)| Instr { cc: m.cond, op: Op::Swi { value: n }})
+});
+
 asm_parser!(pub instr -> ParsedItem {
     mnemonic().rewind()
         .ignore_then(
             choice((
                 alu_instr(),
                 mov_instr(),
-                cmp_instr()
+                cmp_instr(),
+                swi_instr()
             ))
         )
         .then_ignore(just(AsmToken::Newline).repeated().at_least(1))

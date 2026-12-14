@@ -31,6 +31,7 @@ pub fn decode(code: u32) -> EmuResult<Instr> {
         0b010 | 0b011 => decode_memory(code),
         0b100 => decode_block(code),
         0b101 => decode_branch(code),
+        0b111 => decode_swi(code),
         _ => {
             return Err(EmuError::UnsupportedInstr {
                 code,
@@ -168,6 +169,10 @@ fn decode_block(code: u32) -> Op {
         reg_list,
         write_back: code.bit(21) == 1,
     }
+}
+
+fn decode_swi(code: u32) -> Op {
+    Op::Swi { value: code.bits(23, 0) }
 }
 
 #[cfg(test)]

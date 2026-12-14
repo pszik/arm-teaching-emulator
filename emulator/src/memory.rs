@@ -14,35 +14,35 @@
 use crate::errors::*;
 
 /// Represents an addressable region of memory.
-///
-/// The constant `MEMSIZE` is the number of bytes in memory, and so the address space
-/// runs `0..=MEMSIZE-1`.
 #[derive(Debug, Clone)]
-pub struct Memory<const MEMSIZE: u32> {
+pub struct Memory {
     pub bytes: Box<[u8]>,
+    memsize: u32,
 }
 
-impl<const MEMSIZE: u32> Default for Memory<MEMSIZE> {
+impl Default for Memory {
+    /// The default memory size is 4MB.
     fn default() -> Self {
-        Self::new()
+        Self::new(4 * 1024 * 1024)
     }
 }
 
-impl<const MEMSIZE: u32> Memory<MEMSIZE> {
+impl Memory {
     /// Construct a new memory area.
-    pub fn new() -> Memory<MEMSIZE> {
+    pub fn new(memsize: u32) -> Memory {
         Memory {
-            bytes: vec![0u8; MEMSIZE as usize].into_boxed_slice(),
+            bytes: vec![0u8; memsize as usize].into_boxed_slice(),
+            memsize,
         }
     }
 
     /// Returns the single byte at the specified address.
     #[inline]
     pub fn read_byte(&self, addr: u32) -> EmuResult<u8> {
-        if addr >= MEMSIZE {
+        if addr >= self.memsize {
             return Err(EmuError::AddrOutOfRange {
                 addr,
-                memsize: MEMSIZE,
+                memsize: self.memsize,
             });
         }
         Ok(self.bytes[addr as usize])
@@ -51,10 +51,10 @@ impl<const MEMSIZE: u32> Memory<MEMSIZE> {
     /// Sets the value of the single byte at the specified address.
     #[inline]
     pub fn write_byte(&mut self, addr: u32, byte: u8) -> EmuResult<()> {
-        if addr >= MEMSIZE {
+        if addr >= self.memsize {
             return Err(EmuError::AddrOutOfRange {
                 addr,
-                memsize: MEMSIZE,
+                memsize: self.memsize,
             });
         }
         self.bytes[addr as usize] = byte;
@@ -65,10 +65,14 @@ impl<const MEMSIZE: u32> Memory<MEMSIZE> {
     ///
     /// This method assumes *little-endian* encoding.
     pub fn read_word(&self, addr: u32) -> EmuResult<u32> {
-        if addr >= MEMSIZE || addr + 1 >= MEMSIZE || addr + 2 >= MEMSIZE || addr + 3 >= MEMSIZE {
+        if addr >= self.memsize
+            || addr + 1 >= self.memsize
+            || addr + 2 >= self.memsize
+            || addr + 3 >= self.memsize
+        {
             return Err(EmuError::AddrOutOfRange {
                 addr,
-                memsize: MEMSIZE,
+                memsize: self.memsize,
             });
         }
 
@@ -84,10 +88,14 @@ impl<const MEMSIZE: u32> Memory<MEMSIZE> {
     ///
     /// This method assumes *little-endian* encoding.
     pub fn write_word(&mut self, addr: u32, word: u32) -> EmuResult<()> {
-        if addr >= MEMSIZE || addr + 1 >= MEMSIZE || addr + 2 >= MEMSIZE || addr + 3 >= MEMSIZE {
+        if addr >= self.memsize
+            || addr + 1 >= self.memsize
+            || addr + 2 >= self.memsize
+            || addr + 3 >= self.memsize
+        {
             return Err(EmuError::AddrOutOfRange {
                 addr,
-                memsize: MEMSIZE,
+                memsize: self.memsize,
             });
         }
 
@@ -106,36 +114,37 @@ mod tests {
     use rstest::*;
 
     #[fixture]
-    fn memory() -> Memory<32> {
+    fn memory() -> Memory {
         let mut bytes = [0u8; 32];
         for i in 0..32 {
             bytes[i] = i as u8;
         }
         Memory {
             bytes: Box::new(bytes),
+            memsize: 32,
         }
     }
 
     #[rstest]
-    fn test_read_byte_ok(memory: Memory<32>) {
+    fn test_read_byte_ok(memory: Memory) {
         let byte = memory.read_byte(4);
         assert_eq!(Ok(4), byte);
     }
 
     #[rstest]
-    fn test_read_byte_nok(memory: Memory<32>) {
+    fn test_read_byte_nok(memory: Memory) {
         let byte = memory.read_byte(44);
         assert!(byte.is_err());
     }
 
     #[rstest]
-    fn test_read_word_ok(memory: Memory<32>) {
+    fn test_read_word_ok(memory: Memory) {
         let word = memory.read_word(4);
         assert_eq!(Ok(0x07060504), word);
     }
 
     #[rstest]
-    fn test_read_word_nok(memory: Memory<32>) {
+    fn test_read_word_nok(memory: Memory) {
         let mut word = memory.read_word(29);
         assert!(word.is_err());
         word = memory.read_word(30);
@@ -147,19 +156,19 @@ mod tests {
     }
 
     #[rstest]
-    fn test_write_byte_ok(mut memory: Memory<32>) {
+    fn test_write_byte_ok(mut memory: Memory) {
         memory.write_byte(2, 0xab).expect("writing should not fail");
         assert_eq!(Ok(0xab), memory.read_byte(2));
     }
 
     #[rstest]
-    fn test_write_byte_nok(mut memory: Memory<32>) {
+    fn test_write_byte_nok(mut memory: Memory) {
         let result = memory.write_byte(42, 0);
         assert!(result.is_err());
     }
 
     #[rstest]
-    fn test_write_word_ok(mut memory: Memory<32>) {
+    fn test_write_word_ok(mut memory: Memory) {
         memory
             .write_word(2, 0xaabbccdd)
             .expect("writing should not fail");
@@ -167,7 +176,7 @@ mod tests {
     }
 
     #[rstest]
-    fn test_write_word_nok(mut memory: Memory<32>) {
+    fn test_write_word_nok(mut memory: Memory) {
         let mut result = memory.write_word(29, 0);
         assert!(result.is_err());
         result = memory.write_word(30, 0);

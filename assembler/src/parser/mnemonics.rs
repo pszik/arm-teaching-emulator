@@ -24,6 +24,7 @@ pub enum Opcode {
     Mem(MemOp),
     Block(BlockOp, BlockMode),
     Branch(bool),
+    Swi(u32),
 }
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
@@ -36,6 +37,7 @@ pub enum Shape {
     Mem,
     Block,
     Branch,
+    Swi,
 }
 
 impl From<Opcode> for Shape {
@@ -49,6 +51,7 @@ impl From<Opcode> for Shape {
             Opcode::Mem(_) => Shape::Mem,
             Opcode::Block(_, _) => Shape::Block,
             Opcode::Branch(_) => Shape::Branch,
+            Opcode::Swi(_) => Shape::Swi,
         }
     }
 }
@@ -123,6 +126,7 @@ const EXTRAS_TABLE: &[(&str, Opcode, Extras)] = &[
     ("stm", Opcode::Block(BlockOp::stm, BlockMode::fd), MODE),
     ("b", Opcode::Branch(false), NONE),
     ("bl", Opcode::Branch(true), NONE),
+    ("swi", Opcode::Swi(0), NONE),
 ];
 
 impl Opcode {

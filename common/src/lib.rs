@@ -272,6 +272,8 @@ pub enum Op {
     },
     /// Control transfer.
     Branch { link: bool, target: u32 },
+    /// Software interrupt.
+    Swi { value: u32 },
 }
 
 /// An image consists of all the binary data required to populate an emulator's memory
