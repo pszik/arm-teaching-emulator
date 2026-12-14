@@ -16,6 +16,8 @@
 mod atoms;
 mod mnemonics;
 
+use std::collections::BTreeMap;
+
 use crate::{asm_parser, lexer, lexer::*, parser::mnemonics::*};
 use atoms::*;
 use chumsky::{input::ValueInput, prelude::*};
@@ -23,11 +25,49 @@ use common::*;
 
 pub type Err<'src> = extra::Err<Rich<'src, AsmToken<'src>>>;
 
+/// A single element parsed from an assembly file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ParsedItem {
+    /// A label declaration
+    Label(String),
+    /// A literal instruction
+    Instr(Instr),
+    /// An assembler directive (e.g. `defb`)
+    Directive,
+    /// A pseudo-instruction (e.g. `cmp r0, #-5`)
+    PseudoInstr,
+}
+
+type LineIndex = BTreeMap<usize, i32>;
+/// Returns the line on which the given character position sits.
+///
+/// Return value is a pair of the position of the first character on the line, and
+/// the line number.
+fn get_line(pos: usize, index: &LineIndex) -> (usize, i32) {
+    let (mut start, mut no) = (0, 1);
+    for (line_start, line_no) in index {
+        if pos <= *line_start {
+            break;
+        }
+        start = *line_start;
+        no = *line_no;
+    }
+    (start, no)
+}
+
 /// Attempt to parse the provided input as an entire assembly program.
-pub fn parse_program(
-    filename: &str,
-    program_text: &str,
-) -> Result<Vec<(Option<String>, Instr)>, Vec<String>> {
+pub fn parse_program(program_text: &str) -> Result<Vec<ParsedItem>, Vec<String>> {
+    // maps char number to line number
+    let mut line_starts = BTreeMap::new();
+    let mut current_line = 1;
+    line_starts.insert(0, 1);
+    for (i, c) in program_text.char_indices() {
+        if c == '\n' {
+            current_line += 1;
+            line_starts.insert(i + 1, current_line);
+        }
+    }
+
     let eoi = (program_text.len()..program_text.len()).into();
     let tokens = lexer::lex(program_text);
     let input = tokens.as_slice().map(eoi, |tok| (&tok.inner, &tok.span));
@@ -35,11 +75,10 @@ pub fn parse_program(
     assembly_file().parse(input).into_result().map_err(|es| {
         es.into_iter()
             .map(|e| {
+                let (start, line_no) = get_line(e.span().start, &line_starts);
                 format!(
-                    "{}:{}:{}: {}",
-                    filename,
-                    e.span().start,
-                    e.span().end,
+                    "line {line_no}, col {}: {}",
+                    e.span().start - start + 1,
                     e.reason()
                 )
             })
@@ -130,7 +169,7 @@ asm_parser!(pub cmp_instr -> Instr {
         })
 });
 
-asm_parser!(pub instr -> Instr {
+asm_parser!(pub instr -> ParsedItem {
     mnemonic().rewind()
         .ignore_then(
             choice((
@@ -140,22 +179,27 @@ asm_parser!(pub instr -> Instr {
             ))
         )
         .then_ignore(just(AsmToken::Newline).repeated().at_least(1))
+        .map(ParsedItem::Instr)
 });
 
-asm_parser!(pub label_instr -> (Option<String>, Instr) {
-    select!{ AsmToken::Ident(txt) => String::from(txt) }
+asm_parser!(pub newlines -> () {
+    just(AsmToken::Newline).repeated().ignored()
+});
+
+asm_parser!(pub label_decl -> ParsedItem {
+    select! { AsmToken::Ident(lbl) => lbl }
+        .from_str()
+        .unwrapped()
         .then_ignore(just(AsmToken::Colon))
-        .or_not()
-        .then_ignore(just(AsmToken::Newline).or_not())
-        .then(instr())
+        .then_ignore(newlines())
+        .map(ParsedItem::Label)
 });
 
-asm_parser!(pub assembly_file -> Vec<(Option<String>, Instr)> {
-    just(AsmToken::Newline)
-        .repeated()
-        .ignore_then(
-            label_instr().repeated().at_least(1).collect::<Vec<_>>()
-        )
+asm_parser!(pub assembly_file -> Vec<ParsedItem> {
+    let file_elem = choice((instr(), label_decl()));
+    newlines()
+        .ignore_then(file_elem.repeated().at_least(1).collect::<Vec<_>>())
+        .then_ignore(newlines())
         .then_ignore(end())
 });
 
@@ -185,7 +229,7 @@ mod tests {
         };
         match result {
             Err(e) => panic!("{:?}", e),
-            Ok(actual) => assert_eq!(expected, actual),
+            Ok(actual) => assert_eq!(ParsedItem::Instr(expected), actual),
         }
     }
 
@@ -209,7 +253,7 @@ mod tests {
         };
         match result {
             Err(e) => panic!("{:?}", e),
-            Ok(actual) => assert_eq!(expected, actual),
+            Ok(actual) => assert_eq!(ParsedItem::Instr(expected), actual),
         }
     }
 }
