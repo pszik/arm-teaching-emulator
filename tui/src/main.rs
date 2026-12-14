@@ -30,13 +30,13 @@ const GB: u32 = 1024 * MB;
 
 fn parse_memsize(arg: &str) -> Option<u32> {
     if let Some(ns) = arg.strip_suffix("k") {
-        let n = u32::from_str_radix(ns, 10).ok()?;
+        let n = ns.parse::<u32>().ok()?;
         Some(n * KB)
     } else if let Some(ns) = arg.strip_suffix("m") {
-        let n = u32::from_str_radix(ns, 10).ok()?;
+        let n = ns.parse::<u32>().ok()?;
         Some(n * MB)
     } else if let Some(ns) = arg.strip_suffix("g") {
-        let n = u32::from_str_radix(ns, 10).ok()?;
+        let n = ns.parse::<u32>().ok()?;
         Some(n * GB)
     } else {
         None

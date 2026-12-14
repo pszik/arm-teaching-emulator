@@ -47,7 +47,7 @@ impl Display for AsmErr {
             }
             AsmErr::ParseErrors { errors } => {
                 for err in errors {
-                    write!(f, "{err}\n")?;
+                    writeln!(f, "{err}")?;
                 }
                 write!(f, "{} errors", errors.len())
             }
