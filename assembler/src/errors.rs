@@ -11,6 +11,8 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
+use std::{error::Error, fmt::Display};
+
 /// A [std::result::Result] with [AsmErr] as the error type.
 pub type AsmResult<T> = Result<T, AsmErr>;
 
@@ -22,4 +24,35 @@ pub enum AsmErr {
         mnemonic: String,
         suggestions: Vec<String>,
     },
+    /// A list of errors returned by the parser.
+    ParseErrors { errors: Vec<String> },
 }
+
+impl Display for AsmErr {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            AsmErr::UnknownMnemonic {
+                mnemonic,
+                suggestions,
+            } => {
+                if suggestions.is_empty() {
+                    write!(f, "'{mnemonic}' is not a recognised instruction")
+                } else {
+                    write!(
+                        f,
+                        "'{mnemonic}' is not a recognised instruction, did you mean '{}'?",
+                        suggestions[0]
+                    )
+                }
+            }
+            AsmErr::ParseErrors { errors } => {
+                for err in errors {
+                    write!(f, "{err}\n")?;
+                }
+                write!(f, "{} errors", errors.len())
+            }
+        }
+    }
+}
+
+impl Error for AsmErr {}

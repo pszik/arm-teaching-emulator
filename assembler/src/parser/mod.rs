@@ -18,7 +18,7 @@ mod mnemonics;
 
 use std::collections::BTreeMap;
 
-use crate::{asm_parser, lexer, lexer::*, parser::mnemonics::*};
+use crate::{asm_parser, errors::*, lexer, lexer::*, parser::mnemonics::*};
 use atoms::*;
 use chumsky::{input::ValueInput, prelude::*};
 use common::*;
@@ -56,7 +56,7 @@ fn get_line(pos: usize, index: &LineIndex) -> (usize, i32) {
 }
 
 /// Attempt to parse the provided input as an entire assembly program.
-pub fn parse_program(program_text: &str) -> Result<Vec<ParsedItem>, Vec<String>> {
+pub fn parse_program(program_text: &str) -> AsmResult<Vec<ParsedItem>> {
     // maps char number to line number
     let mut line_starts = BTreeMap::new();
     let mut current_line = 1;
@@ -73,7 +73,8 @@ pub fn parse_program(program_text: &str) -> Result<Vec<ParsedItem>, Vec<String>>
     let input = tokens.as_slice().map(eoi, |tok| (&tok.inner, &tok.span));
 
     assembly_file().parse(input).into_result().map_err(|es| {
-        es.into_iter()
+        let errors = es
+            .into_iter()
             .map(|e| {
                 let (start, line_no) = get_line(e.span().start, &line_starts);
                 format!(
@@ -82,7 +83,8 @@ pub fn parse_program(program_text: &str) -> Result<Vec<ParsedItem>, Vec<String>>
                     e.reason()
                 )
             })
-            .collect()
+            .collect::<Vec<_>>();
+        AsmErr::ParseErrors { errors }
     })
 }
 

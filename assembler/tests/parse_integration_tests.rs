@@ -1,11 +1,11 @@
 use assembler::parser;
 
 const SAMPLE_INPUT: &str = "
-; sample file 1
+; sample file 1 
     add r0, r0, #5
 foo:
     sub r2, r1, r3
-    mov fp, sr 
+    mov fp, sp 
     cmp fp, #0
     addeq r0, r1, r2
 ";
