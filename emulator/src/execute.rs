@@ -297,25 +297,25 @@ impl ArmEmulator {
     fn execute_swi(&mut self, code: u32) -> EmuResult<EmuState> {
         match code {
             0 => {
-                let c = unsafe { char::from_u32_unchecked(self.cpu.get_reg(Reg::r0) & 0xff) };
+                let c = char::from(self.cpu.get_reg(Reg::r0) as u8);
                 Ok(EmuState::AwaitingStrOutput(c.to_string()))
             }
             1 => Ok(EmuState::AwaitingInput),
-            2 => Ok(EmuState::Halted),
+            2 => Ok(EmuState::Terminated),
             3 => {
                 let n = self.cpu.get_reg(Reg::r0);
-                Ok(EmuState::AwaitingNumOutput(n))
+                Ok(EmuState::AwaitingNumOutput(n as i32))
             }
             4 => {
                 let mut buf = Vec::new();
                 let mut addr = self.cpu.get_reg(Reg::r0);
                 loop {
                     let b = self.memory.read_byte(addr)?;
-                    addr += 1;
-                    buf.push(b);
                     if b == 0 {
                         break;
                     }
+                    buf.push(b);
+                    addr += 1;
                 }
                 Ok(EmuState::AwaitingStrOutput(String::from_utf8(buf).unwrap()))
             }

@@ -26,14 +26,22 @@ use common::*;
 use cpu::Cpu;
 use memory::Memory;
 
-#[derive(Debug, Clone)]
+/// Execution states the emulator can be in.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EmuState {
+    /// Not running, execution has not started
     Halted,
+    /// Executing a program
     Running,
+    /// Execution paused by the user
     Paused,
+    /// Execution paused while awaiting user input
     AwaitingInput,
-    AwaitingNumOutput(u32),
+    /// Execution paused while awaiting integer output
+    AwaitingNumOutput(i32),
+    /// Execution paused while awaiting string output
     AwaitingStrOutput(String),
+    /// Not running, execution finished
     Terminated,
 }
 
@@ -41,7 +49,7 @@ pub enum EmuState {
 pub struct ArmEmulator {
     cpu: Cpu,
     memory: Memory,
-    pub state: EmuState,
+    state: EmuState,
 }
 
 impl Default for ArmEmulator {
@@ -55,7 +63,9 @@ impl Default for ArmEmulator {
 }
 
 impl ArmEmulator {
-    /// Construct a new emulator.
+    /// Construct a new emulator with the given memory size.
+    ///
+    /// The emulator begins in the [Halted](EmuState::Halted) state.
     pub fn new(memsize: u32) -> ArmEmulator {
         ArmEmulator {
             cpu: Cpu::default(),
@@ -64,8 +74,21 @@ impl ArmEmulator {
         }
     }
 
+    /// Returns the current state of the emulator.
+    pub fn state(&self) -> EmuState {
+        self.state.clone()
+    }
+
     /// Load the provided image into memory, ready to run.
     pub fn load(&mut self, img: Image) -> EmuResult<()> {
+        self.cpu.registers.fill(0);
+        self.cpu.flags.n = false;
+        self.cpu.flags.z = false;
+        self.cpu.flags.c = false;
+        self.cpu.flags.v = false;
+
+        self.memory.bytes.fill(0);
+
         for (mut addr, bytes) in img.bytes {
             for b in bytes {
                 self.memory.write_byte(addr, b)?;
@@ -83,16 +106,22 @@ impl ArmEmulator {
     }
 
     /// Runs a single fetch-decode-execute cycle.
+    ///
+    /// Emulator can only be stepped if it is in the [Running](EmuState::Running) state.
     pub fn step(&mut self) -> EmuResult<EmuState> {
+        if self.state != EmuState::Running {
+            return Ok(self.state.clone());
+        }
+
         // fetch
         let addr = self.cpu.get_reg(Reg::pc);
         if !addr.is_multiple_of(4) {
             return Err(errors::EmuError::Misaligned { addr, align: 4 });
         }
         let code = self.memory.read_word(addr)?;
-        self.cpu.set_reg(Reg::pc, self.cpu.get_reg(Reg::pc) + 4);
         // decode
         let instr = decoder::decode(code)?;
+        self.cpu.set_reg(Reg::pc, self.cpu.get_reg(Reg::pc) + 4);
         // execute
         self.state = self.execute(instr)?;
         Ok(self.state.clone())

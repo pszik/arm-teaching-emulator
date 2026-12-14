@@ -186,6 +186,11 @@ impl Encodable for Op {
                 code = (code << 16) | reg_bits;
                 Ok(code)
             }
+            Op::Swi { value } => {
+                let mut code = 0b1111;
+                code = (code << 24) | value;
+                Ok(code)
+            }
             _ => todo!(),
         }
     }

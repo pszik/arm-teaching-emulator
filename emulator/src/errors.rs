@@ -47,10 +47,10 @@ impl Display for EmuError {
                 write!(f, "address {addr:#010x} was not on a {align}-byte boundary")
             }
             EmuError::UndefinedInstr { code } => {
-                write!(f, "{code:#08x} is not a valid instruction")
+                write!(f, "{code:#010x} is not a valid instruction")
             }
             EmuError::UnsupportedInstr { code, reason } => {
-                write!(f, "instruction {code:#08x} not supported: {reason}")
+                write!(f, "instruction {code:#010x} not supported: {reason}")
             }
             EmuError::InvalidParams { reason } => write!(f, "{reason}"),
             EmuError::Internal(msg) => write!(f, "internal error: {msg}"),
