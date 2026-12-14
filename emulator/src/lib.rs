@@ -53,7 +53,7 @@ impl<const MEMSIZE: u32> ArmEmulator<MEMSIZE> {
     fn fetch(&self) -> EmuResult<u32> {
         let addr = self.cpu.get_reg(Reg::pc);
         if !addr.is_multiple_of(4) {
-            return Err(errors::EmuError::Misaligned);
+            return Err(errors::EmuError::Misaligned { addr, align: 4 });
         }
         self.memory.read_word(addr)
     }
@@ -69,7 +69,6 @@ impl<const MEMSIZE: u32> ArmEmulator<MEMSIZE> {
     fn resolve_operand(&mut self, op: Operand) -> (u32, bool) {
         match op {
             Operand::Imm(n) => (n, self.cpu.flags.c),
-            Operand::Reg(Reg::r15) => (self.cpu.get_reg(Reg::r15) + 8, self.cpu.flags.c),
             Operand::Reg(r) => (self.cpu.get_reg(r), self.cpu.flags.c),
             Operand::RegShift(r, sh) => {
                 let base = self.cpu.get_reg(r);
@@ -129,8 +128,8 @@ impl<const MEMSIZE: u32> ArmEmulator<MEMSIZE> {
             Op::DataAlu { op, s, rd, rn, op2 } => self.execute_alu_op(op, s, rd, rn, op2),
             Op::DataMov { op, s, rd, op2 } => self.execute_mov_op(op, s, rd, op2),
             Op::DataCmp { op, rn, op2 } => self.execute_cmp_op(op, rn, op2),
-            Op::Mul { s, rd, rm, rs } => self.execute_mul_op(s, rd, rm, rs),
-            Op::Mla { s, rd, rm, rs, rn } => self.execute_mla_op(s, rd, rm, rs, rn),
+            Op::Mul { s, rd, rm, rs } => self.execute_mul_op(s, rd, rm, rs)?,
+            Op::Mla { s, rd, rm, rs, rn } => self.execute_mla_op(s, rd, rm, rs, rn)?,
             Op::Mem { op, rd, addr } => self.execute_memory_op(op, rd, addr)?,
             Op::Branch { link, target } => self.execute_branch_op(target, link),
             _ => todo!(),
@@ -141,12 +140,23 @@ impl<const MEMSIZE: u32> ArmEmulator<MEMSIZE> {
 
     fn execute_alu_op(&mut self, op: DataAluOp, s: bool, rd: Reg, rn: Reg, op2: Operand) {
         let x = self.cpu.get_reg(rn);
-        let (y, _shifter_carry) = self.resolve_operand(op2);
+        let (mut y, shifter_carry) = self.resolve_operand(op2);
+
+        // modify value returned from PC, sec. 4.5.5
+        if let Operand::Reg(Reg::pc) = op2 {
+            y += 8;
+        } else if let Operand::RegShift(Reg::pc, sh) = op2 {
+            match sh.shift_size() {
+                ShiftSize::Imm(_) => y += 8,
+                ShiftSize::Reg(_) => y += 12,
+            }
+        }
+
         let alu::AluOut {
             result,
             carry,
             overflow,
-        } = alu::execute(op, x, y, self.cpu.flags.c);
+        } = alu::execute(op, x, y, shifter_carry);
         self.cpu.set_reg(rd, result);
 
         if s {
@@ -196,61 +206,108 @@ impl<const MEMSIZE: u32> ArmEmulator<MEMSIZE> {
         }
     }
 
-    fn execute_mul_op(&mut self, s: bool, rd: Reg, rm: Reg, rs: Reg) {
+    fn execute_mul_op(&mut self, s: bool, rd: Reg, rm: Reg, rs: Reg) -> EmuResult<()> {
+        if rd == rm {
+            return Err(EmuError::InvalidParams {
+                reason: String::from("Rd must not be the same as Rm"),
+            });
+        }
+
+        if rd == Reg::r15 || rm == Reg::r15 || rs == Reg::r15 {
+            return Err(EmuError::InvalidParams {
+                reason: String::from("r15 cannot be used in MUL"),
+            });
+        }
+
         let x = self.cpu.get_reg(rm);
         let y = self.cpu.get_reg(rs);
-        self.cpu.set_reg(rd, x * y);
+        let (prod, _) = x.overflowing_mul(y);
+        self.cpu.set_reg(rd, prod);
 
         if s {
-            self.cpu.flags.n = ((x * y) as i32) < 0;
-            self.cpu.flags.z = x * y == 0;
+            self.cpu.flags.n = (prod as i32) < 0;
+            self.cpu.flags.z = prod == 0;
             self.cpu.flags.c = false;
         }
+
+        Ok(())
     }
 
-    fn execute_mla_op(&mut self, s: bool, rd: Reg, rm: Reg, rs: Reg, rn: Reg) {
+    fn execute_mla_op(&mut self, s: bool, rd: Reg, rm: Reg, rs: Reg, rn: Reg) -> EmuResult<()> {
+        if rd == rm {
+            return Err(EmuError::InvalidParams {
+                reason: String::from("Rd must not be the same as Rm"),
+            });
+        }
+
+        if rd == Reg::r15 || rm == Reg::r15 || rs == Reg::r15 || rn == Reg::r15 {
+            return Err(EmuError::InvalidParams {
+                reason: String::from("r15 cannot be used in MUL"),
+            });
+        }
         let x = self.cpu.get_reg(rm);
         let y = self.cpu.get_reg(rs);
+        let (prod, _) = x.overflowing_mul(y);
+        let (sum, _) = prod.overflowing_add(self.cpu.get_reg(rn));
 
-        let result = x * y + self.cpu.get_reg(rn);
-        self.cpu.set_reg(rd, result);
+        self.cpu.set_reg(rd, sum);
 
         if s {
-            self.cpu.flags.n = (result as i32) < 0;
-            self.cpu.flags.z = result == 0;
+            self.cpu.flags.n = (sum as i32) < 0;
+            self.cpu.flags.z = sum == 0;
             self.cpu.flags.c = false;
         }
+
+        Ok(())
     }
 
-    fn resolve_address(&mut self, addr: Address) -> EmuResult<u32> {
+    fn resolve_address(&mut self, addr: Address) -> EmuResult<(Reg, Operand, u32)> {
         match addr {
             Address::Label(_) => Err(EmuError::Internal(String::from(
                 "emulator does not support labels as addresses",
             ))),
             Address::Imm { base, offset } => {
-                let base = self.cpu.get_reg(base);
-                let (offset, _shifter_carry) = self.resolve_operand(offset);
-                Ok(base.overflowing_add_signed(offset as i32).0)
+                let base_val = self.cpu.get_reg(base);
+                let (offset_val, _) = self.resolve_operand(offset);
+                Ok((
+                    base,
+                    offset,
+                    base_val.overflowing_add_signed(offset_val as i32).0,
+                ))
             }
             Address::PreIndex { base, offset } => {
                 let base_val = self.cpu.get_reg(base);
-                let (offset, _shifter_carry) = self.resolve_operand(offset);
-                let base_val_off = base_val.overflowing_add_signed(offset as i32).0;
+                let (offset_val, _) = self.resolve_operand(offset);
+                let base_val_off = base_val.overflowing_add_signed(offset_val as i32).0;
                 self.cpu.set_reg(base, base_val_off);
-                Ok(base_val_off)
+                Ok((base, offset, base_val_off))
             }
             Address::PostIndex { base, offset } => {
                 let base_val = self.cpu.get_reg(base);
-                let (offset, _shifter_carry) = self.resolve_operand(offset);
-                let base_off = base_val.overflowing_add_signed(offset as i32).0;
+                let (offset_val, _) = self.resolve_operand(offset);
+                let base_off = base_val.overflowing_add_signed(offset_val as i32).0;
                 self.cpu.set_reg(base, base_off);
-                Ok(base_val)
+                Ok((base, offset, base_val))
             }
         }
     }
 
     fn execute_memory_op(&mut self, op: MemOp, rd: Reg, addr: Address) -> EmuResult<()> {
-        let addr = self.resolve_address(addr)?;
+        let (base, offset, mut addr) = self.resolve_address(addr)?;
+        if let Operand::Reg(Reg::r15) = offset {
+            return Err(EmuError::InvalidParams {
+                reason: String::from("cannot load or store with r15 as memory offset"),
+            });
+        } else if let Operand::RegShift(Reg::r15, _) = offset {
+            return Err(EmuError::InvalidParams {
+                reason: String::from("cannot load or store with r15 as memory offset"),
+            });
+        }
+
+        if base == Reg::r15 && (op == MemOp::str || op == MemOp::strb) {
+            addr += 12;
+        }
+
         match op {
             MemOp::ldr => {
                 let word_offset = addr % 4;

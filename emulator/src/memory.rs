@@ -65,7 +65,7 @@ impl<const MEMSIZE: u32> Memory<MEMSIZE> {
     ///
     /// This method assumes *little-endian* encoding.
     pub fn read_word(&self, addr: u32) -> EmuResult<u32> {
-        if addr + 3 >= MEMSIZE {
+        if addr >= MEMSIZE || addr + 1 >= MEMSIZE || addr + 2 >= MEMSIZE || addr + 3 >= MEMSIZE {
             return Err(EmuError::AddrOutOfRange {
                 addr,
                 memsize: MEMSIZE,
@@ -84,7 +84,7 @@ impl<const MEMSIZE: u32> Memory<MEMSIZE> {
     ///
     /// This method assumes *little-endian* encoding.
     pub fn write_word(&mut self, addr: u32, word: u32) -> EmuResult<()> {
-        if addr >= MEMSIZE {
+        if addr >= MEMSIZE || addr + 1 >= MEMSIZE || addr + 2 >= MEMSIZE || addr + 3 >= MEMSIZE {
             return Err(EmuError::AddrOutOfRange {
                 addr,
                 memsize: MEMSIZE,

@@ -184,6 +184,18 @@ pub enum Shift {
     rrx,
 }
 
+impl Shift {
+    pub fn shift_size(&self) -> ShiftSize {
+        match self {
+            Shift::lsl(size) => *size,
+            Shift::lsr(size) => *size,
+            Shift::asr(size) => *size,
+            Shift::ror(size) => *size,
+            Shift::rrx => ShiftSize::Imm(0),
+        }
+    }
+}
+
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum ShiftSize {
     Imm(u8),
@@ -267,11 +279,11 @@ pub enum Op {
 /// before running a program.
 #[derive(Debug, Clone)]
 pub struct Image {
-    /// Data to be comped into memory.
+    /// Data to be copied into memory.
     ///
     /// Individual elements map an address to the bytes that should be stored at
     /// that address.
-    pub bytes: Vec<(u32, Vec<u32>)>,
+    pub bytes: BTreeMap<u32, Vec<u8>>,
     /// Instructions mapped to their locations in memory.
     pub code: BTreeMap<u32, u32>,
     /// Mapping of named memory locations.

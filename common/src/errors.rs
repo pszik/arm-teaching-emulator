@@ -11,7 +11,7 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
-use std::fmt::Display;
+use std::{error::Error, fmt::Display};
 
 /// A [`std::result::Result`] using [`EmuError`] as the error type.
 pub type EmuResult<T> = Result<T, EmuError>;
@@ -23,12 +23,14 @@ pub enum EmuError {
     /// Returned when attempting to address memory outside the addressable range.
     AddrOutOfRange { addr: u32, memsize: u32 },
     /// Returned when the program counter is misaligned.
-    Misaligned,
+    Misaligned { addr: u32, align: u8 },
     /// Returned when trying to decode a 32-bit value that does not represent a valid instruction.
     UndefinedInstr { code: u32 },
     /// Returned when decoding or executing an instruction that is deliberately not supported by the
     /// emulator.
     UnsupportedInstr { code: u32, reason: String },
+    /// Returned when an instruction has a set of parameters that the manual forbids.
+    InvalidParams { reason: String },
     /// An internal emulator error, typically returned from locations that should be unreachable.
     Internal(String),
 }
@@ -38,21 +40,22 @@ impl Display for EmuError {
         match self {
             EmuError::AddrOutOfRange { addr, memsize } => write!(
                 f,
-                "address {:#08x} out of range (max address is {:#08x})",
-                addr,
+                "address {addr:#010x} out of range (max address is {:#010x})",
                 memsize - 1
             ),
-            EmuError::Misaligned => write!(
-                f,
-                "program counter must be on a word boundary when fetching an instruction"
-            ),
+            EmuError::Misaligned { addr, align } => {
+                write!(f, "address {addr:#010x} was not on a {align}-byte boundary")
+            }
             EmuError::UndefinedInstr { code } => {
-                write!(f, "{:#08x} is not a valid instruction", code)
+                write!(f, "{code:#08x} is not a valid instruction")
             }
             EmuError::UnsupportedInstr { code, reason } => {
-                write!(f, "instruction {:#08x} not supported: {}", code, reason)
+                write!(f, "instruction {code:#08x} not supported: {reason}")
             }
-            EmuError::Internal(msg) => write!(f, "internal error: {}", msg),
+            EmuError::InvalidParams { reason } => write!(f, "{reason}"),
+            EmuError::Internal(msg) => write!(f, "internal error: {msg}"),
         }
     }
 }
+
+impl Error for EmuError {}

@@ -17,7 +17,7 @@ use common::{bits::ExtractBits, errors::*, *};
 
 /// Attempt to decode a 32-bit integer into an ARM instruction.
 pub fn decode(code: u32) -> EmuResult<Instr> {
-    let cond = cond_code_from_bits(code.bits(31, 28))?;
+    let cond = decode_cond_code(code)?;
     let determinant = code.bits(27, 25);
     let op = match determinant {
         0b000 => {
@@ -40,9 +40,9 @@ pub fn decode(code: u32) -> EmuResult<Instr> {
     Ok(Instr { cc: cond, op })
 }
 
-fn cond_code_from_bits(bits: u32) -> EmuResult<CondCode> {
+fn decode_cond_code(code: u32) -> EmuResult<CondCode> {
     // Table 4-2
-    match bits {
+    match code.bits(31, 28) {
         0b0000 => Ok(CondCode::eq),
         0b0001 => Ok(CondCode::ne),
         0b0010 => Ok(CondCode::cs),
@@ -58,10 +58,7 @@ fn cond_code_from_bits(bits: u32) -> EmuResult<CondCode> {
         0b1100 => Ok(CondCode::gt),
         0b1101 => Ok(CondCode::le),
         0b1110 => Ok(CondCode::al),
-        _ => Err(EmuError::Internal(format!(
-            "bit pattern {:b} is not a valid condition code",
-            bits
-        ))),
+        _ => Err(EmuError::UndefinedInstr { code }),
     }
 }
 
