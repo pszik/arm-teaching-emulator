@@ -12,6 +12,7 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 mod app;
+mod widgets;
 
 use app::UnarmedApp;
 use clap::Parser;

@@ -11,9 +11,11 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
+use crate::widgets::RegisterPane;
 use crossterm::event::{self, Event, KeyEventKind};
 use ratatui::{
     DefaultTerminal, Frame,
+    layout::Rect,
     style::Stylize,
     symbols::border,
     text::Line,
@@ -60,5 +62,10 @@ impl Widget for &UnarmedApp {
             .title(title.centered())
             .border_set(border::THICK);
         block.render(area, buf);
+
+        let regs = RegisterPane::from([
+            2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 88, 44, 22, 00,
+        ]);
+        regs.render(Rect::new(1, 1, 16, 19), buf);
     }
 }
