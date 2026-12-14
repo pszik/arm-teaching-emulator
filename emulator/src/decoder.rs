@@ -13,7 +13,8 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
-use common::{bits::ExtractBits, errors::*, *};
+use crate::errors::*;
+use common::{bits::ExtractBits, *};
 
 /// Attempt to decode a 32-bit integer into an ARM instruction.
 pub fn decode(code: u32) -> EmuResult<Instr> {

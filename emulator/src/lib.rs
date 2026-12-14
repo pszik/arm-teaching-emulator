@@ -17,12 +17,11 @@
 
 pub mod cpu;
 pub mod decoder;
+pub mod errors;
 pub mod memory;
 
-use common::{
-    errors::{EmuError, EmuResult},
-    *,
-};
+use crate::errors::*;
+use common::*;
 use cpu::{Cpu, alu, shifter};
 use memory::Memory;
 
