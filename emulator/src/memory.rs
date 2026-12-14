@@ -123,9 +123,27 @@ mod tests {
     }
 
     #[rstest]
+    fn test_read_byte_nok(memory: Memory<32>) {
+        let byte = memory.read_byte(44);
+        assert!(byte.is_err());
+    }
+
+    #[rstest]
     fn test_read_word_ok(memory: Memory<32>) {
         let word = memory.read_word(4);
         assert_eq!(Ok(0x07060504), word);
+    }
+
+    #[rstest]
+    fn test_read_word_nok(memory: Memory<32>) {
+        let mut word = memory.read_word(29);
+        assert!(word.is_err());
+        word = memory.read_word(30);
+        assert!(word.is_err());
+        word = memory.read_word(31);
+        assert!(word.is_err());
+        word = memory.read_word(32);
+        assert!(word.is_err());
     }
 
     #[rstest]
@@ -135,10 +153,28 @@ mod tests {
     }
 
     #[rstest]
+    fn test_write_byte_nok(mut memory: Memory<32>) {
+        let result = memory.write_byte(42, 0);
+        assert!(result.is_err());
+    }
+
+    #[rstest]
     fn test_write_word_ok(mut memory: Memory<32>) {
         memory
             .write_word(2, 0xaabbccdd)
             .expect("writing should not fail");
         assert_eq!(Ok(0xaabbccdd), memory.read_word(2));
+    }
+
+    #[rstest]
+    fn test_write_word_nok(mut memory: Memory<32>) {
+        let mut result = memory.write_word(29, 0);
+        assert!(result.is_err());
+        result = memory.write_word(30, 0);
+        assert!(result.is_err());
+        result = memory.write_word(31, 0);
+        assert!(result.is_err());
+        result = memory.write_word(32, 0);
+        assert!(result.is_err());
     }
 }

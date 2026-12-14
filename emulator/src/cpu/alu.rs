@@ -14,7 +14,7 @@
 use common::DataAluOp;
 
 /// Encapsulates the return data needed from an ALU operation.
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub struct AluOut {
     /// Result of the computation.
     pub result: u32,
@@ -54,5 +54,40 @@ fn arith_op(x: u32, y: u32, carry_in: bool) -> AluOut {
         result,
         carry: unsigned > u32::MAX as u64,
         overflow: Some(signed != result as i32 as i64),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rstest::*;
+
+    #[rstest]
+    #[case::add_0_0(DataAluOp::add, 0, 0, false, AluOut{result:0, carry:false, overflow:Some(false)})]
+    #[case::sub_0_0(DataAluOp::sub, 0, 0, false, AluOut{result:0, carry:false, overflow:Some(false)})]
+    #[case::rsb_0_0(DataAluOp::rsb, 0, 0, false, AluOut{result:0, carry:false, overflow:Some(false)})]
+    fn test_execute_arith_op(
+        #[case] op: DataAluOp,
+        #[case] x: u32,
+        #[case] y: u32,
+        #[case] shifter_carry: bool,
+        #[case] expected: AluOut,
+    ) {
+        assert_eq!(expected, execute(op, x, y, shifter_carry));
+    }
+
+    #[rstest]
+    #[case::and_0_0(DataAluOp::and, 0, 0, false, 0)]
+    #[case::orr_0_0(DataAluOp::orr, 0, 0, false, 0)]
+    #[case::eor_0_0(DataAluOp::eor, 0, 0, false, 0)]
+    #[case::bic_0_0(DataAluOp::bic, 0, 0, false, 0)]
+    fn test_execute_logic_op(
+        #[case] op: DataAluOp,
+        #[case] x: u32,
+        #[case] y: u32,
+        #[case] shifter_carry: bool,
+        #[case] expected: u32,
+    ) {
+        assert_eq!(expected, execute(op, x, y, shifter_carry).result);
     }
 }
