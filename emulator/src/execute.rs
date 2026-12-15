@@ -68,7 +68,7 @@ impl ArmEmulator {
     ///
     /// The instruction's condition code is checked and if it is not met, execution is skipped.
     /// Otherwise, the instruction is executed and the emulator state is updated appropriately.
-    pub fn execute(&mut self, instr: Instr) -> EmuResult<EmuState> {
+    pub(super) fn execute(&mut self, instr: Instr) -> EmuResult<EmuState> {
         if !self.is_cond_met(instr.cc) {
             return Ok(EmuState::Running);
         }
@@ -165,7 +165,7 @@ impl ArmEmulator {
 
         if rd == Reg::r15 || rm == Reg::r15 || rs == Reg::r15 {
             return Err(EmuError::InvalidParams {
-                reason: String::from("r15 cannot be used in MUL"),
+                reason: String::from("R15 is not a valid argument to MUL"),
             });
         }
 
@@ -192,7 +192,7 @@ impl ArmEmulator {
 
         if rd == Reg::r15 || rm == Reg::r15 || rs == Reg::r15 || rn == Reg::r15 {
             return Err(EmuError::InvalidParams {
-                reason: String::from("r15 cannot be used in MUL"),
+                reason: String::from("R15 is not a valid argument to MLA"),
             });
         }
         let x = self.cpu.get_reg(rm);
@@ -246,11 +246,11 @@ impl ArmEmulator {
         let (base, offset, mut addr) = self.resolve_address(addr)?;
         if let Operand::Reg(Reg::r15) = offset {
             return Err(EmuError::InvalidParams {
-                reason: String::from("cannot load or store with r15 as memory offset"),
+                reason: String::from("cannot load or store with R15 as memory offset"),
             });
         } else if let Operand::RegShift(Reg::r15, _) = offset {
             return Err(EmuError::InvalidParams {
-                reason: String::from("cannot load or store with r15 as memory offset"),
+                reason: String::from("cannot load or store with R15 as memory offset"),
             });
         }
 
@@ -297,7 +297,7 @@ impl ArmEmulator {
     fn execute_swi(&mut self, code: u32) -> EmuResult<EmuState> {
         match code {
             0 => {
-                let c = char::from(self.cpu.get_reg(Reg::r0) as u8);
+                let c = self.cpu.get_reg(Reg::r0) as u8 as char;
                 Ok(EmuState::AwaitingStrOutput(c.to_string()))
             }
             1 => Ok(EmuState::AwaitingInput),
@@ -320,7 +320,7 @@ impl ArmEmulator {
                 Ok(EmuState::AwaitingStrOutput(String::from_utf8(buf).unwrap()))
             }
             _ => Err(EmuError::Internal(format!(
-                "{code} is not a recognised SWI"
+                "{code} is not a supported software interrupt"
             ))),
         }
     }

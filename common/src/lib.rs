@@ -16,8 +16,6 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-pub mod bits;
-
 /// Represents an ARM32 register.
 #[allow(non_camel_case_types)]
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]

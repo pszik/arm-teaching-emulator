@@ -38,36 +38,37 @@ impl<'a> Widget for &MemoryView<'a> {
     where
         Self: Sized,
     {
-        let mut loc = 0;
+        let mut loc = 0_usize;
         let mut rows = Vec::new();
-        while loc + 8 < self.memory.memsize() {
+        while loc + 8 < self.memory.memsize() as usize {
             let mut cells = Vec::new();
             let addr_cell = Cell::from(format!("{loc:#010x}"));
             cells.push(addr_cell);
 
+            let bytes = self.memory.bytes();
             let bytes_cell = Cell::from(format!(
-                "{:02x} {:02x} {:02x} {:02x} {:02x} {:02x} {:02x} {:02x} ",
-                self.memory.bytes[loc as usize],
-                self.memory.bytes[loc as usize + 1],
-                self.memory.bytes[loc as usize + 2],
-                self.memory.bytes[loc as usize + 3],
-                self.memory.bytes[loc as usize + 4],
-                self.memory.bytes[loc as usize + 5],
-                self.memory.bytes[loc as usize + 6],
-                self.memory.bytes[loc as usize + 7]
+                "{:02x} {:02x} {:02x} {:02x} {:02x} {:02x} {:02x} {:02x}",
+                bytes[loc],
+                bytes[loc + 1],
+                bytes[loc + 2],
+                bytes[loc + 3],
+                bytes[loc + 4],
+                bytes[loc + 5],
+                bytes[loc + 6],
+                bytes[loc + 7]
             ));
             cells.push(bytes_cell);
 
             let ascii_cell = Cell::from(format!(
-                "{} {} {} {} {} {} {} {} ",
-                display_byte(self.memory.bytes[loc as usize]),
-                display_byte(self.memory.bytes[loc as usize + 1]),
-                display_byte(self.memory.bytes[loc as usize + 2]),
-                display_byte(self.memory.bytes[loc as usize + 3]),
-                display_byte(self.memory.bytes[loc as usize + 4]),
-                display_byte(self.memory.bytes[loc as usize + 5]),
-                display_byte(self.memory.bytes[loc as usize + 6]),
-                display_byte(self.memory.bytes[loc as usize + 7])
+                "{} {} {} {} {} {} {} {}",
+                display_byte(bytes[loc]),
+                display_byte(bytes[loc + 1]),
+                display_byte(bytes[loc + 2]),
+                display_byte(bytes[loc + 3]),
+                display_byte(bytes[loc + 4]),
+                display_byte(bytes[loc + 5]),
+                display_byte(bytes[loc + 6]),
+                display_byte(bytes[loc + 7])
             ));
             cells.push(ascii_cell);
 

@@ -15,6 +15,7 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
+mod bits;
 pub mod cpu;
 pub mod decoder;
 pub mod errors;
@@ -58,14 +59,17 @@ pub struct ArmEmulator {
     cpu: Cpu,
     memory: Memory,
     state: EmuState,
+    entry_point: u32,
 }
 
 impl Default for ArmEmulator {
+    /// Construct a new emulator with the default memory size of 4MB.
     fn default() -> Self {
         ArmEmulator {
             cpu: Cpu::default(),
             memory: Memory::default(),
             state: EmuState::Halted,
+            entry_point: 0,
         }
     }
 }
@@ -79,6 +83,7 @@ impl ArmEmulator {
             cpu: Cpu::default(),
             memory: Memory::new(memsize),
             state: EmuState::Halted,
+            entry_point: 0,
         }
     }
 
@@ -99,13 +104,8 @@ impl ArmEmulator {
 
     /// Load the provided image into memory, ready to run.
     pub fn load(&mut self, img: Image) -> EmuResult<()> {
-        self.cpu.registers.fill(0);
-        self.cpu.flags.n = false;
-        self.cpu.flags.z = false;
-        self.cpu.flags.c = false;
-        self.cpu.flags.v = false;
-
-        self.memory.bytes.fill(0);
+        self.entry_point = img.entry;
+        self.reset();
 
         for (mut addr, bytes) in img.bytes {
             for b in bytes {
@@ -118,10 +118,53 @@ impl ArmEmulator {
             self.memory.write_word(addr, word)?;
         }
 
-        self.cpu.set_reg(Reg::pc, img.entry);
-        self.state = EmuState::Halted;
-
         Ok(())
+    }
+
+    /// Reset the state of the emulator: zero the registers, flags, and memory, and rewind PC
+    /// to the previously set entry point.
+    pub fn reset(&mut self) {
+        self.cpu.registers.fill(0);
+        self.cpu.flags.n = false;
+        self.cpu.flags.z = false;
+        self.cpu.flags.c = false;
+        self.cpu.flags.v = false;
+        self.memory.reset();
+        self.cpu.set_reg(Reg::pc, self.entry_point);
+        self.state = EmuState::Halted;
+    }
+
+    /// If this emulator is [Halted](EmuState::Halted), start it running.
+    pub fn start(&mut self) {
+        if self.state == EmuState::Halted {
+            self.state = EmuState::Running;
+        }
+    }
+
+    /// Set the emulator's state to [Paused](EmuState::Paused).
+    pub fn pause(&mut self) {
+        self.state = EmuState::Paused;
+    }
+
+    /// If this emulator is paused or awaiting IO, set its state to [Running](EmuState::Running).
+    pub fn resume(&mut self) {
+        match self.state {
+            EmuState::Paused
+            | EmuState::AwaitingInput
+            | EmuState::AwaitingNumOutput(_)
+            | EmuState::AwaitingStrOutput(_) => self.state = EmuState::Running,
+            _ => (),
+        }
+    }
+
+    /// If this emulator is [awaiting input](EmuState::AwaitingInput), write the given value into R0 and
+    /// set the state to [Running](EmuState::Running);
+    pub fn provide_input(&mut self, c: char) {
+        if self.state != EmuState::AwaitingInput {
+            return;
+        }
+        self.cpu.set_reg(Reg::r0, c as u32);
+        self.state = EmuState::Running;
     }
 
     /// Runs a single fetch-decode-execute cycle.

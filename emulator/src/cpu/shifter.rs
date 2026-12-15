@@ -11,7 +11,7 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
-use common::bits::ExtractBits;
+use crate::bits::ExtractBits;
 
 /// Logically shift the value `n` left by `size` places.
 ///

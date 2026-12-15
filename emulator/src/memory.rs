@@ -16,7 +16,7 @@ use crate::errors::*;
 /// Represents an addressable region of memory.
 #[derive(Debug, Clone)]
 pub struct Memory {
-    pub bytes: Box<[u8]>,
+    bytes: Box<[u8]>,
     memsize: u32,
 }
 
@@ -36,9 +36,19 @@ impl Memory {
         }
     }
 
+    /// Returns the actual bytes in memory.
+    pub fn bytes(&self) -> &[u8] {
+        &*self.bytes
+    }
+
     /// Returns the total number of bytes in memory.
     pub fn memsize(&self) -> u32 {
         self.memsize
+    }
+
+    /// Overwrite all the bytes in memory with zeroes.
+    pub fn reset(&mut self) {
+        self.bytes.fill(0);
     }
 
     /// Returns the single byte at the specified address.
