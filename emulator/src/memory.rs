@@ -36,6 +36,10 @@ impl Memory {
         }
     }
 
+    pub fn len(&self) -> u32 {
+        self.memsize
+    }
+
     /// Returns the single byte at the specified address.
     #[inline]
     pub fn read_byte(&self, addr: u32) -> EmuResult<u8> {

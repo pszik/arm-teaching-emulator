@@ -11,5 +11,9 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
+mod help_row;
+mod memory_view;
 mod register_pane;
+pub use help_row::HelpRow;
+pub use memory_view::MemoryView;
 pub use register_pane::RegisterPane;

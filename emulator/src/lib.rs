@@ -50,6 +50,7 @@ pub struct Snapshot<'a> {
     pub registers: &'a [u32; 16],
     pub flags: &'a Flags,
     pub memory: &'a Memory,
+    pub state: &'a EmuState,
 }
 
 /// The emulator coordinates the actions of the different components.
@@ -92,6 +93,7 @@ impl ArmEmulator {
             registers: &self.cpu.registers,
             flags: &self.cpu.flags,
             memory: &self.memory,
+            state: &self.state,
         }
     }
 

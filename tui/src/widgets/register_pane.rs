@@ -11,41 +11,58 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
+use emulator::cpu::Flags;
 use ratatui::{
-    text::{Line, Span, Text},
+    style::Style,
+    text::{Line, Span},
     widgets::{Block, Padding, Paragraph, Widget},
 };
 
-pub struct RegisterPane {
-    registers: [u32; 16],
+pub struct RegisterPane<'a> {
+    registers: &'a [u32; 16],
+    flags: &'a Flags,
 }
 
-impl RegisterPane {}
-
-impl From<[u32; 16]> for RegisterPane {
-    fn from(registers: [u32; 16]) -> RegisterPane {
-        RegisterPane { registers }
+impl<'a> RegisterPane<'a> {
+    pub fn new(registers: &'a [u32; 16], flags: &'a Flags) -> RegisterPane<'a> {
+        RegisterPane { registers, flags }
     }
 }
 
-impl Widget for &RegisterPane {
+impl<'a> Widget for &RegisterPane<'a> {
     fn render(self, area: ratatui::prelude::Rect, buf: &mut ratatui::prelude::Buffer) {
         let mut lines = Vec::new();
-        for i in 0..=15 {
-            let label = Span::from(format!("R{i:02}:"));
-            let value = Span::from(format!("{:08x}", self.registers[i]));
-            lines.push(Line::from(vec![label, value]));
+
+        for i in 0..16 {
+            let reg_label = match i {
+                11 => Span::styled(format!("R11 (FP) "), Style::default().bold()),
+                13 => Span::styled(format!("R13 (SP) "), Style::default().bold()),
+                14 => Span::styled(format!("R14 (LR) "), Style::default().bold()),
+                15 => Span::styled(format!("R15 (PC) "), Style::default().bold()),
+                _ => Span::styled(format!("R{i:02}      "), Style::default().bold()),
+            };
+            let reg_value = Span::from(format!("{:08x}", self.registers[i]));
+            lines.push(Line::from(vec![reg_label, reg_value]));
         }
-        let text = Text::from(lines);
+
+        lines.push(Line::from(""));
+
+        let nzcv_label = Span::styled("N Z C V ", Style::default().bold());
+        let nzcv_value = Span::from(format!(
+            "  {} {} {} {} ",
+            self.flags.n as u8, self.flags.z as u8, self.flags.c as u8, self.flags.v as u8
+        ));
+        lines.push(Line::from(vec![nzcv_label, nzcv_value]));
+
         let block = Block::bordered()
-            .title(Span::from(" Registers"))
             .padding(Padding {
-                left: 1,
-                right: 1,
                 top: 1,
-                bottom: 0,
-            });
-        let pane = Paragraph::new(text).block(block);
-        pane.render(area, buf);
+                left: 2,
+                right: 2,
+                bottom: 1,
+            })
+            .title(Line::from(" CPU"));
+
+        Paragraph::new(lines).block(block).render(area, buf);
     }
 }
