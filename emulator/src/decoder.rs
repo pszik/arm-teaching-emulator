@@ -13,7 +13,7 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
-use crate::errors::*;
+use crate::{cpu, errors::*};
 use common::{bits::ExtractBits, *};
 
 /// Attempt to decode a 32-bit integer into an ARM instruction.
@@ -24,10 +24,13 @@ pub fn decode(code: u32) -> EmuResult<Instr> {
         0b000 => {
             if code.bits(27, 22) == 0 && code.bits(7, 4) == 0b1001 {
                 decode_multiply(code)
+            } else if code.bit(7) == 1 && code.bit(4) == 1 {
+                return Err(EmuError::UnsupportedInstr { code, reason: String::from("not implemented yet" )});
             } else {
-                todo!()
+                decode_data_processing(code)?
             }
         }
+        0b001 => decode_data_processing(code)?,
         0b010 | 0b011 => decode_memory(code),
         0b100 => decode_block(code),
         0b101 => decode_branch(code),
@@ -173,6 +176,65 @@ fn decode_block(code: u32) -> Op {
 
 fn decode_swi(code: u32) -> Op {
     Op::Swi { value: code.bits(23, 0) }
+}
+
+fn decode_immediate(code: u32) -> u32 {
+    let imm = code.bits(7, 0);
+    let rot = code.bits(11, 8);
+    cpu::shifter::ror(imm, 2*rot as u8, false).0
+}
+
+fn decode_shift(code: u32) -> Shift {
+    if code.bit(4) == 0 {
+        // immediate shift 
+        let imm = code.bits(11, 7) as u8;
+        match code.bits(6,5 ) {
+            0b00 => Shift::lsl(ShiftSize::Imm(imm)),
+            0b01 => Shift::lsr(ShiftSize::Imm(imm)),
+            0b10 => Shift::asr(ShiftSize::Imm(imm)),
+            0b11 => Shift::ror(ShiftSize::Imm(imm)),
+            _ => unreachable!("two bits only have four alternatives")
+        }
+    } else {
+        let rs = Reg::try_from(code.bits(11, 8)).expect("4 bits must map to a register");
+        match code.bits(6,5 ) {
+            0b00 => Shift::lsl(ShiftSize::Reg(rs)),
+            0b01 => Shift::lsr(ShiftSize::Reg(rs)),
+            0b10 => Shift::asr(ShiftSize::Reg(rs)),
+            0b11 => Shift::ror(ShiftSize::Reg(rs)),
+            _ => unreachable!("two bits only have four alternatives")
+        }
+    }
+}
+
+fn decode_data_processing(code: u32) -> EmuResult<Op> {
+    let rn = Reg::try_from(code.bits(19, 16)).expect("4 bits must map to a register");
+    let rd = Reg::try_from(code.bits(15, 12)).expect("4 bits must map to a register");
+    let s = code.bit(20) == 1;
+    let op2 = if code.bit(25) == 1 {
+        Operand::Imm(decode_immediate(code))
+    } else {
+        let rm = Reg::try_from(code.bits(3, 0)).expect("4 bits must map to a register");
+        Operand::RegShift(rm, decode_shift(code))
+    };
+
+    let op = match code.bits(24, 21) {
+        0b0000 => Op::DataAlu { op: DataAluOp::and, s, rd, rn, op2 },
+        0b0001 => Op::DataAlu { op: DataAluOp::eor, s, rd, rn, op2 },
+        0b0010 => Op::DataAlu { op: DataAluOp::sub, s, rd, rn, op2 },
+        0b0011 => Op::DataAlu { op: DataAluOp::rsb, s, rd, rn, op2 },
+        0b0100 => Op::DataAlu { op: DataAluOp::add, s, rd, rn, op2 },
+        0b1000 => Op::DataCmp { op: DataCmpOp::tst, rn, op2 },
+        0b1001 => Op::DataCmp { op: DataCmpOp::teq, rn, op2 },
+        0b1010 => Op::DataCmp { op: DataCmpOp::cmp, rn, op2 },
+        0b1011 => Op::DataCmp { op: DataCmpOp::cmn, rn, op2 },
+        0b1100 => Op::DataAlu { op: DataAluOp::orr, s, rd, rn, op2 },
+        0b1101 => Op::DataMov { op: DataMovOp::mov, s, rd, op2 },
+        0b1110 => Op::DataAlu { op: DataAluOp::bic, s, rd, rn, op2 },
+        0b1111 => Op::DataMov { op: DataMovOp::mvn, s, rd, op2 },
+        _ => return Err(EmuError::UnsupportedInstr { code, reason: String::from("not implemented yet") })
+    };
+    Ok(op)
 }
 
 #[cfg(test)]
