@@ -39,7 +39,7 @@ fn display_state(state: &EmuState) -> &str {
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 enum FocusTarget {
-    CPU,
+    Cpu,
     Code,
     Memory,
     Terminal,
@@ -48,10 +48,10 @@ enum FocusTarget {
 impl FocusTarget {
     fn next(&self) -> FocusTarget {
         match self {
-            FocusTarget::CPU => FocusTarget::Code,
+            FocusTarget::Cpu => FocusTarget::Code,
             FocusTarget::Code => FocusTarget::Memory,
             FocusTarget::Memory => FocusTarget::Terminal,
-            FocusTarget::Terminal => FocusTarget::CPU,
+            FocusTarget::Terminal => FocusTarget::Cpu,
         }
     }
 }
@@ -125,6 +125,7 @@ impl UnarmedApp {
         if event::poll(Duration::from_millis(100))? {
             match event::read()? {
                 Event::Key(ke) => self.handle_key_event(ke)?,
+                Event::Mouse(_) => (),
                 _ => (),
             }
         }
@@ -149,10 +150,8 @@ impl UnarmedApp {
                     println!("{e}");
                 }
             }
-            KeyCode::Char('R') => {
-                if *self.emulator.state() == EmuState::Terminated {
-                    self.emulator.reset();
-                }
+            KeyCode::Char('R') if *self.emulator.state() == EmuState::Terminated => {
+                self.emulator.reset();
             }
             KeyCode::Tab => self.state.focus = self.state.focus.next(),
             _ => (),
@@ -190,7 +189,7 @@ impl Widget for &UnarmedApp {
         let regs = RegisterPane::new(
             snapshot.registers,
             snapshot.flags,
-            self.state.focus == FocusTarget::CPU,
+            self.state.focus == FocusTarget::Cpu,
         );
         regs.render(cols[0], buf);
 

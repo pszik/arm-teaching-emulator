@@ -40,10 +40,10 @@ impl<'a> Widget for &RegisterPane<'a> {
 
         for i in 0..16 {
             let reg_label = match i {
-                11 => Span::styled(format!("R11 (FP) "), Style::default().bold()),
-                13 => Span::styled(format!("R13 (SP) "), Style::default().bold()),
-                14 => Span::styled(format!("R14 (LR) "), Style::default().bold()),
-                15 => Span::styled(format!("R15 (PC) "), Style::default().bold()),
+                11 => Span::styled("R11 (FP) ", Style::default().bold()),
+                13 => Span::styled("R13 (SP) ", Style::default().bold()),
+                14 => Span::styled("R14 (LR) ", Style::default().bold()),
+                15 => Span::styled("R15 (PC) ", Style::default().bold()),
                 _ => Span::styled(format!("R{i:02}      "), Style::default().bold()),
             };
             let reg_value = Span::from(format!("{:08x}", self.registers[i]));
