@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["common", "emulator", "assembler", "tui"]
+default-members = ["common", "emulator", "assembler"]
 
 [workspace.package]
 version = "0.1.0"

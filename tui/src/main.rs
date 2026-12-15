@@ -16,12 +16,27 @@ mod widgets;
 
 use app::UnarmedApp;
 use clap::Parser;
+use emulator::ArmEmulator;
 use std::process::exit;
 
 #[derive(Parser, Debug)]
 struct Args {
+    /// Amount of memory to allocate (e.g. 10k = 10KB, 1g = 1GB).
+    ///
+    /// Specified as a number of digits followed by k for KB, m for MB, or g for GB:
+    ///
+    ///   - 20k would allocate 20KB
+    ///   - 10m would allocate 10MB
+    ///   - 1g would allocate 1GB
+    ///
+    /// The maximum addressable memory in 32 bits is 4GB, so the requested memory
+    /// is capped at this value.
     #[arg(short, long, default_value_t = String::from("4m"))]
     memsize: String,
+    /// If set, assemble the source file but don't run the emulator
+    #[arg(long)]
+    check: bool,
+    /// Path of assembly file to run
     asm_file: String,
 }
 
@@ -30,26 +45,65 @@ const MB: u32 = 1024 * KB;
 const GB: u32 = 1024 * MB;
 
 fn parse_memsize(arg: &str) -> Option<u32> {
-    if let Some(ns) = arg.strip_suffix("k") {
-        let n = ns.parse::<u32>().ok()?;
-        Some(n * KB)
-    } else if let Some(ns) = arg.strip_suffix("m") {
-        let n = ns.parse::<u32>().ok()?;
-        Some(n * MB)
-    } else if let Some(ns) = arg.strip_suffix("g") {
-        let n = ns.parse::<u32>().ok()?;
-        Some(n * GB)
+    let digits = arg.get(..arg.len() - 1)?.parse::<u32>().ok()?;
+    let suffix = match arg.get(arg.len() - 1..)? {
+        "k" | "K" => KB,
+        "m" | "M" => MB,
+        "g" | "G" => GB,
+        _ => {
+            return None;
+        }
+    };
+
+    let (size, carry) = digits.carrying_mul(suffix, 0);
+    if carry == 0 {
+        Some(size)
     } else {
-        None
+        Some(u32::MAX)
+    }
+}
+
+#[cfg(test)]
+mod parse_memsize_tests {
+    use super::*;
+    use rstest::*;
+
+    #[rstest]
+    #[case("1k", 1024)]
+    #[case("1m", 1_048_576)]
+    #[case("1g", 1_073_741_824)]
+    fn test_parse_memsize(#[case] input: &str, #[case] expected: u32) {
+        let actual = parse_memsize(input).expect("parse should succeed");
+        assert_eq!(expected, actual);
     }
 }
 
 fn main() -> std::io::Result<()> {
     let args = Args::parse();
-    let Some(_memsize) = parse_memsize(&args.memsize) else {
+
+    let program_text = std::fs::read_to_string(args.asm_file)?;
+    let image = match assembler::assemble_program(&program_text) {
+        Ok(image) => image,
+        Err(e) => {
+            println!("{e}");
+            exit(1);
+        }
+    };
+
+    if args.check {
+        return Ok(());
+    }
+
+    let Some(memsize) = parse_memsize(&args.memsize) else {
         println!("'{}' is not a valid memory size", args.memsize);
         exit(1);
     };
 
-    ratatui::run(|terminal| UnarmedApp::default().run(terminal))
+    let mut emulator = ArmEmulator::new(memsize);
+    if let Err(e) = emulator.load(image) {
+        println!("{e}");
+        exit(1);
+    }
+
+    ratatui::run(|terminal| UnarmedApp::new(emulator).run(terminal))
 }

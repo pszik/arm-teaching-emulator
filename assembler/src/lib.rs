@@ -19,3 +19,36 @@ pub mod errors;
 pub mod lexer;
 pub mod macros;
 pub mod parser;
+
+use crate::encoder::Encodable;
+use crate::errors::AsmResult;
+use crate::parser::ParsedItem;
+use common::Image;
+use std::collections::{BTreeMap, HashMap};
+
+pub fn assemble_program(program_text: &str) -> AsmResult<Image> {
+    let items = parser::parse_program(program_text)?;
+    let mut image = Image {
+        bytes: BTreeMap::new(),
+        code: BTreeMap::new(),
+        symbols: HashMap::new(),
+        entry: 0,
+    };
+    let mut current_address = 0;
+
+    for item in items {
+        match item {
+            ParsedItem::Label(lbl) => {
+                image.symbols.insert(lbl, current_address);
+            }
+            ParsedItem::Instr(instr) => {
+                let encoded_instr = instr.encode()?;
+                image.code.insert(current_address, encoded_instr);
+                current_address += 4;
+            }
+            _ => todo!(),
+        }
+    }
+
+    Ok(image)
+}

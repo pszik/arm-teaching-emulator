@@ -13,6 +13,7 @@
 
 use crate::widgets::RegisterPane;
 use crossterm::event::{self, Event, KeyEventKind};
+use emulator::ArmEmulator;
 use ratatui::{
     DefaultTerminal, Frame,
     layout::Rect,
@@ -22,12 +23,19 @@ use ratatui::{
     widgets::{Block, Widget},
 };
 
-#[derive(Default)]
 pub struct UnarmedApp {
     running: bool,
+    emulator: ArmEmulator,
 }
 
 impl UnarmedApp {
+    pub fn new(emulator: ArmEmulator) -> UnarmedApp {
+        UnarmedApp {
+            running: false,
+            emulator,
+        }
+    }
+
     pub fn run(&mut self, terminal: &mut DefaultTerminal) -> std::io::Result<()> {
         self.running = true;
         while self.running {
@@ -57,15 +65,15 @@ impl Widget for &UnarmedApp {
     where
         Self: Sized,
     {
+        let snapshot = self.emulator.snapshot();
+
         let title = Line::from(" UNARMEd ".bold());
         let block = Block::bordered()
             .title(title.centered())
             .border_set(border::THICK);
         block.render(area, buf);
 
-        let regs = RegisterPane::from([
-            2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 88, 44, 22, 00,
-        ]);
+        let regs = RegisterPane::from(*snapshot.registers);
         regs.render(Rect::new(1, 1, 16, 19), buf);
     }
 }

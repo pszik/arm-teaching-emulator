@@ -21,7 +21,7 @@ pub mod errors;
 mod execute;
 pub mod memory;
 
-use crate::errors::*;
+use crate::{cpu::Flags, errors::*};
 use common::*;
 use cpu::Cpu;
 use memory::Memory;
@@ -43,6 +43,13 @@ pub enum EmuState {
     AwaitingStrOutput(String),
     /// Not running, execution finished
     Terminated,
+}
+
+/// View of the current state of the emulator, for passing to the view.
+pub struct Snapshot<'a> {
+    pub registers: &'a [u32; 16],
+    pub flags: &'a Flags,
+    pub memory: &'a Memory,
 }
 
 /// The emulator coordinates the actions of the different components.
@@ -75,8 +82,17 @@ impl ArmEmulator {
     }
 
     /// Returns the current state of the emulator.
-    pub fn state(&self) -> EmuState {
-        self.state.clone()
+    pub fn state(&self) -> &EmuState {
+        &self.state
+    }
+
+    /// Returns a snapshot of the current emulator state.
+    pub fn snapshot(&self) -> Snapshot<'_> {
+        Snapshot {
+            registers: &self.cpu.registers,
+            flags: &self.cpu.flags,
+            memory: &self.memory,
+        }
     }
 
     /// Load the provided image into memory, ready to run.
@@ -101,6 +117,7 @@ impl ArmEmulator {
         }
 
         self.cpu.set_reg(Reg::pc, img.entry);
+        self.state = EmuState::Halted;
 
         Ok(())
     }
