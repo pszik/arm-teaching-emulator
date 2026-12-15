@@ -36,7 +36,8 @@ impl Memory {
         }
     }
 
-    pub fn len(&self) -> u32 {
+    /// Returns the total number of bytes in memory.
+    pub fn memsize(&self) -> u32 {
         self.memsize
     }
 

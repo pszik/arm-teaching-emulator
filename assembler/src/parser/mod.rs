@@ -57,19 +57,20 @@ fn get_line(pos: usize, index: &LineIndex) -> (usize, i32) {
 
 /// Attempt to parse the provided input as an entire assembly program.
 pub fn parse_program(program_text: &str) -> AsmResult<Vec<ParsedItem>> {
+    let program_text_lower = &program_text.to_ascii_lowercase();
     // maps char number to line number
     let mut line_starts = BTreeMap::new();
     let mut current_line = 1;
     line_starts.insert(0, 1);
-    for (i, c) in program_text.char_indices() {
+    for (i, c) in program_text_lower.char_indices() {
         if c == '\n' {
             current_line += 1;
             line_starts.insert(i + 1, current_line);
         }
     }
 
-    let eoi = (program_text.len()..program_text.len()).into();
-    let tokens = lexer::lex(program_text);
+    let eoi = (program_text_lower.len()..program_text_lower.len()).into();
+    let tokens = lexer::lex(program_text_lower);
     let input = tokens.as_slice().map(eoi, |tok| (&tok.inner, &tok.span));
 
     assembly_file().parse(input).into_result().map_err(|es| {

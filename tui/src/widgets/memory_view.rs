@@ -40,7 +40,7 @@ impl<'a> Widget for &MemoryView<'a> {
     {
         let mut loc = 0;
         let mut rows = Vec::new();
-        while loc + 8 < self.memory.len() {
+        while loc + 8 < self.memory.memsize() {
             let mut cells = Vec::new();
             let addr_cell = Cell::from(format!("{loc:#010x}"));
             cells.push(addr_cell);

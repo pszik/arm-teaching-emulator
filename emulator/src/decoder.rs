@@ -25,7 +25,10 @@ pub fn decode(code: u32) -> EmuResult<Instr> {
             if code.bits(27, 22) == 0 && code.bits(7, 4) == 0b1001 {
                 decode_multiply(code)
             } else if code.bit(7) == 1 && code.bit(4) == 1 {
-                return Err(EmuError::UnsupportedInstr { code, reason: String::from("not implemented yet" )});
+                return Err(EmuError::UnsupportedInstr {
+                    code,
+                    reason: String::from("not implemented yet"),
+                });
             } else {
                 decode_data_processing(code)?
             }
@@ -175,34 +178,36 @@ fn decode_block(code: u32) -> Op {
 }
 
 fn decode_swi(code: u32) -> Op {
-    Op::Swi { value: code.bits(23, 0) }
+    Op::Swi {
+        value: code.bits(23, 0),
+    }
 }
 
 fn decode_immediate(code: u32) -> u32 {
     let imm = code.bits(7, 0);
     let rot = code.bits(11, 8);
-    cpu::shifter::ror(imm, 2*rot as u8, false).0
+    cpu::shifter::ror(imm, 2 * rot as u8, false).0
 }
 
 fn decode_shift(code: u32) -> Shift {
     if code.bit(4) == 0 {
-        // immediate shift 
+        // immediate shift
         let imm = code.bits(11, 7) as u8;
-        match code.bits(6,5 ) {
+        match code.bits(6, 5) {
             0b00 => Shift::lsl(ShiftSize::Imm(imm)),
             0b01 => Shift::lsr(ShiftSize::Imm(imm)),
             0b10 => Shift::asr(ShiftSize::Imm(imm)),
             0b11 => Shift::ror(ShiftSize::Imm(imm)),
-            _ => unreachable!("two bits only have four alternatives")
+            _ => unreachable!("two bits only have four alternatives"),
         }
     } else {
         let rs = Reg::try_from(code.bits(11, 8)).expect("4 bits must map to a register");
-        match code.bits(6,5 ) {
+        match code.bits(6, 5) {
             0b00 => Shift::lsl(ShiftSize::Reg(rs)),
             0b01 => Shift::lsr(ShiftSize::Reg(rs)),
             0b10 => Shift::asr(ShiftSize::Reg(rs)),
             0b11 => Shift::ror(ShiftSize::Reg(rs)),
-            _ => unreachable!("two bits only have four alternatives")
+            _ => unreachable!("two bits only have four alternatives"),
         }
     }
 }
@@ -219,20 +224,93 @@ fn decode_data_processing(code: u32) -> EmuResult<Op> {
     };
 
     let op = match code.bits(24, 21) {
-        0b0000 => Op::DataAlu { op: DataAluOp::and, s, rd, rn, op2 },
-        0b0001 => Op::DataAlu { op: DataAluOp::eor, s, rd, rn, op2 },
-        0b0010 => Op::DataAlu { op: DataAluOp::sub, s, rd, rn, op2 },
-        0b0011 => Op::DataAlu { op: DataAluOp::rsb, s, rd, rn, op2 },
-        0b0100 => Op::DataAlu { op: DataAluOp::add, s, rd, rn, op2 },
-        0b1000 => Op::DataCmp { op: DataCmpOp::tst, rn, op2 },
-        0b1001 => Op::DataCmp { op: DataCmpOp::teq, rn, op2 },
-        0b1010 => Op::DataCmp { op: DataCmpOp::cmp, rn, op2 },
-        0b1011 => Op::DataCmp { op: DataCmpOp::cmn, rn, op2 },
-        0b1100 => Op::DataAlu { op: DataAluOp::orr, s, rd, rn, op2 },
-        0b1101 => Op::DataMov { op: DataMovOp::mov, s, rd, op2 },
-        0b1110 => Op::DataAlu { op: DataAluOp::bic, s, rd, rn, op2 },
-        0b1111 => Op::DataMov { op: DataMovOp::mvn, s, rd, op2 },
-        _ => return Err(EmuError::UnsupportedInstr { code, reason: String::from("not implemented yet") })
+        0b0000 => Op::DataAlu {
+            op: DataAluOp::and,
+            s,
+            rd,
+            rn,
+            op2,
+        },
+        0b0001 => Op::DataAlu {
+            op: DataAluOp::eor,
+            s,
+            rd,
+            rn,
+            op2,
+        },
+        0b0010 => Op::DataAlu {
+            op: DataAluOp::sub,
+            s,
+            rd,
+            rn,
+            op2,
+        },
+        0b0011 => Op::DataAlu {
+            op: DataAluOp::rsb,
+            s,
+            rd,
+            rn,
+            op2,
+        },
+        0b0100 => Op::DataAlu {
+            op: DataAluOp::add,
+            s,
+            rd,
+            rn,
+            op2,
+        },
+        0b1000 => Op::DataCmp {
+            op: DataCmpOp::tst,
+            rn,
+            op2,
+        },
+        0b1001 => Op::DataCmp {
+            op: DataCmpOp::teq,
+            rn,
+            op2,
+        },
+        0b1010 => Op::DataCmp {
+            op: DataCmpOp::cmp,
+            rn,
+            op2,
+        },
+        0b1011 => Op::DataCmp {
+            op: DataCmpOp::cmn,
+            rn,
+            op2,
+        },
+        0b1100 => Op::DataAlu {
+            op: DataAluOp::orr,
+            s,
+            rd,
+            rn,
+            op2,
+        },
+        0b1101 => Op::DataMov {
+            op: DataMovOp::mov,
+            s,
+            rd,
+            op2,
+        },
+        0b1110 => Op::DataAlu {
+            op: DataAluOp::bic,
+            s,
+            rd,
+            rn,
+            op2,
+        },
+        0b1111 => Op::DataMov {
+            op: DataMovOp::mvn,
+            s,
+            rd,
+            op2,
+        },
+        _ => {
+            return Err(EmuError::UnsupportedInstr {
+                code,
+                reason: String::from("not implemented yet"),
+            });
+        }
     };
     Ok(op)
 }
@@ -243,9 +321,9 @@ mod tests {
     use rstest::*;
 
     #[rstest]
-    #[case(0b1101_101_1_000000000000000000001111, 
+    #[case(0b1101_101_1_000000000000000000001111,
            Instr { cc: CondCode::le, op: Op::Branch { link: true, target: 15 } })]
-    #[case(0b1110_000000_0_1_0000_0100_0100_1001_1000, 
+    #[case(0b1110_000000_0_1_0000_0100_0100_1001_1000,
            Instr { cc: CondCode::al, op: Op::Mul { s: true, rd: Reg::r0, rm: Reg::r8, rs: Reg::r4 } })]
     fn test_decode(#[case] code: u32, #[case] expected: Instr) {
         let actual = decode(code).expect("decoding should succeed");
