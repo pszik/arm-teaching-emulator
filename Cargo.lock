@@ -95,9 +95,8 @@ dependencies = [
 name = "assembler"
 version = "0.1.0"
 dependencies = [
- "chumsky",
  "common",
- "logos",
+ "parser",
  "rstest",
 ]
 
@@ -1000,6 +999,16 @@ dependencies = [
  "redox_syscall",
  "smallvec",
  "windows-link",
+]
+
+[[package]]
+name = "parser"
+version = "0.1.0"
+dependencies = [
+ "chumsky",
+ "common",
+ "logos",
+ "rstest",
 ]
 
 [[package]]

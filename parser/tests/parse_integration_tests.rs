@@ -1,5 +1,5 @@
-use assembler::parser::{self, ParsedItem};
 use common::*;
+use parser;
 
 const SAMPLE_INPUT: &str = "
 ; sample file 1 

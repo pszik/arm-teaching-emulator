@@ -1,0 +1,13 @@
+[package]
+name = "parser"
+edition = "2024"
+version.workspace = true
+authors.workspace = true
+
+[dependencies]
+chumsky = "0.14.2"
+common = { path = "../common/" }
+logos = "0.16.2"
+
+[dev-dependencies]
+rstest = { workspace = true }

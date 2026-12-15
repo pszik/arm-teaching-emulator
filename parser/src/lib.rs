@@ -14,29 +14,18 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 mod atoms;
+mod lexer;
+mod macros;
 mod mnemonics;
 
-use std::collections::BTreeMap;
-
-use crate::{asm_parser, errors::*, lexer, lexer::*, parser::mnemonics::*};
+use crate::lexer::*;
+use crate::mnemonics::*;
 use atoms::*;
 use chumsky::{input::ValueInput, prelude::*};
-use common::*;
+use common::{asm_errors::*, *};
+use std::collections::BTreeMap;
 
 pub type Err<'src> = extra::Err<Rich<'src, AsmToken<'src>>>;
-
-/// A single element parsed from an assembly file.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ParsedItem {
-    /// A label declaration
-    Label(String),
-    /// A literal instruction
-    Instr(Instr),
-    /// An assembler directive (e.g. `defb`)
-    Directive,
-    /// A pseudo-instruction (e.g. `cmp r0, #-5`)
-    PseudoInstr,
-}
 
 type LineIndex = BTreeMap<usize, i32>;
 /// Returns the line on which the given character position sits.

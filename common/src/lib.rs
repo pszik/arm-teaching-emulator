@@ -14,6 +14,8 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
+pub mod asm_errors;
+
 use std::collections::{BTreeMap, HashMap};
 
 /// Represents an ARM32 register.
@@ -289,4 +291,17 @@ pub struct Image {
     pub symbols: HashMap<String, u32>,
     /// Program entry point.
     pub entry: u32,
+}
+
+/// A single element parsed from an assembly file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ParsedItem {
+    /// A label declaration
+    Label(String),
+    /// A literal instruction
+    Instr(Instr),
+    /// An assembler directive (e.g. `defb`)
+    Directive,
+    /// A pseudo-instruction (e.g. `cmp r0, #-5`)
+    PseudoInstr,
 }

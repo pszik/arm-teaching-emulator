@@ -15,15 +15,9 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 pub mod encoder;
-pub mod errors;
-pub mod lexer;
-pub mod macros;
-pub mod parser;
 
 use crate::encoder::Encodable;
-use crate::errors::AsmResult;
-use crate::parser::ParsedItem;
-use common::Image;
+use common::{Image, ParsedItem, asm_errors::*};
 use std::collections::{BTreeMap, HashMap};
 
 pub fn assemble_program(program_text: &str) -> AsmResult<Image> {

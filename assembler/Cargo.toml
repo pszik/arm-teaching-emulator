@@ -5,9 +5,8 @@ version.workspace = true
 authors.workspace = true
 
 [dependencies]
-chumsky = "0.14.2"
-logos = "0.16.2"
 common = { path = "../common/" }
+parser = { path = "../parser/" }
 
 [dev-dependencies]
 rstest = { workspace = true }

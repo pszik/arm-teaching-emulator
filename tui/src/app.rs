@@ -11,14 +11,10 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
-use std::{fmt::Display, time::Duration};
+use std::time::Duration;
 
 use crate::widgets::*;
-use crossterm::event::{
-    self,
-    Event::{self, Key},
-    KeyCode, KeyEvent, KeyEventKind,
-};
+use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind};
 use emulator::{ArmEmulator, EmuState};
 use ratatui::{
     DefaultTerminal, Frame,

@@ -11,7 +11,7 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
-use crate::{asm_parser, lexer::AsmToken, parser::Err};
+use crate::{Err, asm_parser, lexer::AsmToken};
 use chumsky::{input::ValueInput, prelude::*};
 use common::Reg;
 
