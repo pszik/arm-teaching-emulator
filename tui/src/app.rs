@@ -11,11 +11,15 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
-use std::time::Duration;
+use std::{fmt::Display, time::Duration};
 
-use crate::widgets::{HelpRow, MemoryView, RegisterPane};
-use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind};
-use emulator::ArmEmulator;
+use crate::widgets::*;
+use crossterm::event::{
+    self,
+    Event::{self, Key},
+    KeyCode, KeyEvent, KeyEventKind,
+};
+use emulator::{ArmEmulator, EmuState};
 use ratatui::{
     DefaultTerminal, Frame,
     layout::{Constraint, Layout},
@@ -25,9 +29,55 @@ use ratatui::{
     widgets::{Block, Widget},
 };
 
+fn display_state(state: &EmuState) -> &str {
+    match state {
+        EmuState::Halted => "Halted",
+        EmuState::Running => "Running",
+        EmuState::Paused => "Paused",
+        EmuState::AwaitingInput
+        | EmuState::AwaitingNumOutput(_)
+        | EmuState::AwaitingStrOutput(_) => "Awaiting I/O",
+        EmuState::Terminated => "Terminated",
+    }
+}
+
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+enum FocusTarget {
+    CPU,
+    Code,
+    Memory,
+    Terminal,
+}
+
+impl FocusTarget {
+    fn next(&self) -> FocusTarget {
+        match self {
+            FocusTarget::CPU => FocusTarget::Code,
+            FocusTarget::Code => FocusTarget::Memory,
+            FocusTarget::Memory => FocusTarget::Terminal,
+            FocusTarget::Terminal => FocusTarget::CPU,
+        }
+    }
+}
+
+struct AppState {
+    focus: FocusTarget,
+    terminal_buffer: Vec<u8>,
+}
+
+impl AppState {
+    fn new() -> AppState {
+        AppState {
+            focus: FocusTarget::Terminal,
+            terminal_buffer: Vec::new(),
+        }
+    }
+}
+
 pub struct UnarmedApp {
     running: bool,
     emulator: ArmEmulator,
+    state: AppState,
 }
 
 impl UnarmedApp {
@@ -35,12 +85,36 @@ impl UnarmedApp {
         UnarmedApp {
             running: false,
             emulator,
+            state: AppState::new(),
         }
     }
 
     pub fn run(&mut self, terminal: &mut DefaultTerminal) -> std::io::Result<()> {
         self.running = true;
         while self.running {
+            match self.emulator.state() {
+                EmuState::AwaitingStrOutput(txt) => {
+                    for mut c in txt.chars() {
+                        if c < 32 as char || c > 126 as char {
+                            c = '\u{fffd}';
+                        }
+                        let mut bs = [0u8; 6];
+                        c.encode_utf8(&mut bs);
+                        for b in bs {
+                            self.state.terminal_buffer.push(b);
+                        }
+                    }
+                    self.emulator.resume();
+                }
+                EmuState::AwaitingNumOutput(n) => {
+                    let s = n.to_string();
+                    for b in s.bytes() {
+                        self.state.terminal_buffer.push(b);
+                    }
+                    self.emulator.resume();
+                }
+                _ => (),
+            }
             terminal.draw(|frame| self.draw(frame))?;
             self.handle_events()?;
         }
@@ -72,10 +146,19 @@ impl UnarmedApp {
                 self.running = false;
             }
             KeyCode::Char('s') => {
+                if *self.emulator.state() == EmuState::Halted {
+                    self.emulator.start();
+                }
                 if let Err(e) = self.emulator.step() {
                     println!("{e}");
                 }
             }
+            KeyCode::Char('R') => {
+                if *self.emulator.state() == EmuState::Terminated {
+                    self.emulator.reset();
+                }
+            }
+            KeyCode::Tab => self.state.focus = self.state.focus.next(),
             _ => (),
         }
 
@@ -90,7 +173,8 @@ impl Widget for &UnarmedApp {
     {
         let snapshot = self.emulator.snapshot();
 
-        let title = Line::from(" UNARMEd ".bold());
+        let title_text = format!(" UNARMEd [{}] ", display_state(self.emulator.state()));
+        let title = Line::from(title_text.bold());
         let block = Block::bordered()
             .title(title.centered())
             .border_set(border::THICK);
@@ -107,14 +191,24 @@ impl Widget for &UnarmedApp {
         let code_mem = Layout::vertical([Constraint::Percentage(50), Constraint::Percentage(50)])
             .split(cols[1]);
 
-        let regs = RegisterPane::new(snapshot.registers, snapshot.flags);
+        let regs = RegisterPane::new(
+            snapshot.registers,
+            snapshot.flags,
+            self.state.focus == FocusTarget::CPU,
+        );
         regs.render(cols[0], buf);
 
-        let help = HelpRow {};
-        help.render(rows[2], buf);
-
-        let memview = MemoryView::new(snapshot.memory);
+        let memview = MemoryView::new(snapshot.memory, self.state.focus == FocusTarget::Memory);
         memview.render(code_mem[1], buf);
+
+        let terminal = Terminal::new(
+            self.state.focus == FocusTarget::Terminal,
+            &self.state.terminal_buffer,
+        );
+        terminal.render(rows[1], buf);
+
+        let help = HelpRow::new(self.emulator.state().clone());
+        help.render(rows[2], buf);
 
         block.render(area, buf);
     }

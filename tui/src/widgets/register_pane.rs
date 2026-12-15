@@ -21,11 +21,16 @@ use ratatui::{
 pub struct RegisterPane<'a> {
     registers: &'a [u32; 16],
     flags: &'a Flags,
+    focus: bool,
 }
 
 impl<'a> RegisterPane<'a> {
-    pub fn new(registers: &'a [u32; 16], flags: &'a Flags) -> RegisterPane<'a> {
-        RegisterPane { registers, flags }
+    pub fn new(registers: &'a [u32; 16], flags: &'a Flags, focus: bool) -> RegisterPane<'a> {
+        RegisterPane {
+            registers,
+            flags,
+            focus,
+        }
     }
 }
 
@@ -54,6 +59,12 @@ impl<'a> Widget for &RegisterPane<'a> {
         ));
         lines.push(Line::from(vec![nzcv_label, nzcv_value]));
 
+        let block_style = if self.focus {
+            Style::default().bold()
+        } else {
+            Style::default()
+        };
+        let block_title = if self.focus { " [CPU] " } else { " CPU " };
         let block = Block::bordered()
             .padding(Padding {
                 top: 1,
@@ -61,7 +72,8 @@ impl<'a> Widget for &RegisterPane<'a> {
                 right: 2,
                 bottom: 1,
             })
-            .title(Line::from(" CPU"));
+            .title(Line::from(block_title))
+            .border_style(block_style);
 
         Paragraph::new(lines).block(block).render(area, buf);
     }

@@ -11,16 +11,31 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
+use emulator::EmuState;
 use ratatui::{text::Text, widgets::Widget};
 
-pub struct HelpRow {}
+pub struct HelpRow {
+    state: EmuState,
+}
+
+impl HelpRow {
+    pub fn new(state: EmuState) -> HelpRow {
+        HelpRow { state }
+    }
+}
 
 impl Widget for &HelpRow {
     fn render(self, area: ratatui::prelude::Rect, buf: &mut ratatui::prelude::Buffer)
     where
         Self: Sized,
     {
-        let help = Text::from("[s]tep | [r]un | [p]ause | [q]uit").centered();
+        let help_text = match self.state {
+            EmuState::AwaitingInput => "awaiting terminal input",
+            EmuState::Terminated => "[R]eset | [Tab] focus | [\u{2191}\u{2193}] scroll | [q]uit",
+            EmuState::Paused => "[s]tep | [r]un | [Tab] focus | [\u{2191}\u{2193}] scroll | [q]uit",
+            _ => "[s]tep | [r]un | [Tab] focus | [\u{2191}\u{2193}] scroll | [q]uit",
+        };
+        let help = Text::from(help_text).centered();
         help.render(area, buf);
     }
 }

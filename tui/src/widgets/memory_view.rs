@@ -25,11 +25,12 @@ fn display_byte(b: u8) -> char {
 
 pub struct MemoryView<'a> {
     memory: &'a Memory,
+    focus: bool,
 }
 
 impl<'a> MemoryView<'a> {
-    pub fn new(memory: &'a Memory) -> MemoryView<'a> {
-        MemoryView { memory }
+    pub fn new(memory: &'a Memory, focus: bool) -> MemoryView<'a> {
+        MemoryView { memory, focus }
     }
 }
 
@@ -76,8 +77,16 @@ impl<'a> Widget for &MemoryView<'a> {
             loc += 8;
         }
 
+        let block_style = if self.focus {
+            Style::default().bold()
+        } else {
+            Style::default()
+        };
+
+        let block_title = if self.focus { " [Memory] " } else { " Memory " };
         let block = Block::bordered()
-            .title(Line::from(" Memory"))
+            .title(Line::from(block_title))
+            .border_style(block_style)
             .padding(Padding {
                 top: 0,
                 left: 1,

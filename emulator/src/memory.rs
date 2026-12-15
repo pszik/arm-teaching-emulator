@@ -38,7 +38,7 @@ impl Memory {
 
     /// Returns the actual bytes in memory.
     pub fn bytes(&self) -> &[u8] {
-        &*self.bytes
+        &self.bytes
     }
 
     /// Returns the total number of bytes in memory.

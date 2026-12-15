@@ -303,10 +303,6 @@ impl ArmEmulator {
             1 => Ok(EmuState::AwaitingInput),
             2 => Ok(EmuState::Terminated),
             3 => {
-                let n = self.cpu.get_reg(Reg::r0);
-                Ok(EmuState::AwaitingNumOutput(n as i32))
-            }
-            4 => {
                 let mut buf = Vec::new();
                 let mut addr = self.cpu.get_reg(Reg::r0);
                 loop {
@@ -318,6 +314,10 @@ impl ArmEmulator {
                     addr += 1;
                 }
                 Ok(EmuState::AwaitingStrOutput(String::from_utf8(buf).unwrap()))
+            }
+            4 => {
+                let n = self.cpu.get_reg(Reg::r0);
+                Ok(EmuState::AwaitingNumOutput(n as i32))
             }
             _ => Err(EmuError::Internal(format!(
                 "{code} is not a supported software interrupt"

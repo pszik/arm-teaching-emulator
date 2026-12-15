@@ -106,6 +106,7 @@ impl ArmEmulator {
     pub fn load(&mut self, img: Image) -> EmuResult<()> {
         self.entry_point = img.entry;
         self.reset();
+        self.memory.reset();
 
         for (mut addr, bytes) in img.bytes {
             for b in bytes {
@@ -121,7 +122,7 @@ impl ArmEmulator {
         Ok(())
     }
 
-    /// Reset the state of the emulator: zero the registers, flags, and memory, and rewind PC
+    /// Reset the state of the emulator: zero the registers and flags, and rewind PC
     /// to the previously set entry point.
     pub fn reset(&mut self) {
         self.cpu.registers.fill(0);
@@ -129,7 +130,6 @@ impl ArmEmulator {
         self.cpu.flags.z = false;
         self.cpu.flags.c = false;
         self.cpu.flags.v = false;
-        self.memory.reset();
         self.cpu.set_reg(Reg::pc, self.entry_point);
         self.state = EmuState::Halted;
     }
