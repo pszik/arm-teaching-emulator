@@ -13,17 +13,18 @@
 
 use ratatui::{
     style::Style,
+    symbols::border,
     text::Line,
     widgets::{Block, Paragraph, Widget},
 };
 
 pub struct Terminal<'a> {
     focus: bool,
-    buffer: &'a [u8],
+    buffer: &'a str,
 }
 
 impl<'a> Terminal<'a> {
-    pub fn new(focus: bool, buffer: &'a [u8]) -> Terminal<'a> {
+    pub fn new(focus: bool, buffer: &'a str) -> Terminal<'a> {
         Terminal { focus, buffer }
     }
 }
@@ -38,6 +39,11 @@ impl<'a> Widget for &Terminal<'a> {
         } else {
             " Terminal "
         };
+        let border_style = if self.focus {
+            border::THICK
+        } else {
+            border::PLAIN
+        };
         let block_style = if self.focus {
             Style::default().bold()
         } else {
@@ -46,6 +52,7 @@ impl<'a> Widget for &Terminal<'a> {
 
         let block = Block::bordered()
             .border_style(block_style)
+            .border_set(border_style)
             .title(Line::from(block_title))
             .padding(ratatui::widgets::Padding {
                 left: 1,
@@ -54,8 +61,7 @@ impl<'a> Widget for &Terminal<'a> {
                 bottom: 0,
             });
 
-        let content_str = String::from_utf8(self.buffer.into()).expect("should succeed");
-        let content = Paragraph::new(content_str).block(block);
+        let content = Paragraph::new(self.buffer).block(block);
         content.render(area, buf);
     }
 }

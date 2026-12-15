@@ -58,14 +58,14 @@ impl FocusTarget {
 
 struct AppState {
     focus: FocusTarget,
-    terminal_buffer: Vec<u8>,
+    terminal_buffer: String,
 }
 
 impl AppState {
     fn new() -> AppState {
         AppState {
             focus: FocusTarget::Terminal,
-            terminal_buffer: Vec::new(),
+            terminal_buffer: String::new(),
         }
     }
 }
@@ -91,22 +91,16 @@ impl UnarmedApp {
             match self.emulator.state() {
                 EmuState::AwaitingStrOutput(txt) => {
                     for mut c in txt.chars() {
-                        if c < 32 as char || c > 126 as char {
+                        if c != '\n' && c != '\t' && (c < 32 as char || c > 126 as char) {
                             c = '\u{fffd}';
                         }
-                        let mut bs = [0u8; 6];
-                        c.encode_utf8(&mut bs);
-                        for b in bs {
-                            self.state.terminal_buffer.push(b);
-                        }
+                        self.state.terminal_buffer.push(c);
                     }
                     self.emulator.resume();
                 }
                 EmuState::AwaitingNumOutput(n) => {
                     let s = n.to_string();
-                    for b in s.bytes() {
-                        self.state.terminal_buffer.push(b);
-                    }
+                    self.state.terminal_buffer.extend(s.chars());
                     self.emulator.resume();
                 }
                 _ => (),
@@ -147,11 +141,13 @@ impl UnarmedApp {
                     self.emulator.start();
                 }
                 if let Err(e) = self.emulator.step() {
-                    println!("{e}");
+                    self.state.terminal_buffer.push('\n');
+                    self.state.terminal_buffer.extend(e.to_string().chars());
                 }
             }
             KeyCode::Char('R') if *self.emulator.state() == EmuState::Terminated => {
                 self.emulator.reset();
+                self.state.terminal_buffer.clear();
             }
             KeyCode::Tab => self.state.focus = self.state.focus.next(),
             _ => (),

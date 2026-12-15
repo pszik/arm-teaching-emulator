@@ -45,7 +45,15 @@ const MB: u32 = 1024 * KB;
 const GB: u32 = 1024 * MB;
 
 fn parse_memsize(arg: &str) -> Option<u32> {
+    if arg.is_empty() {
+        return None;
+    }
+
     let digits = arg.get(..arg.len() - 1)?.parse::<u32>().ok()?;
+    if digits == 0 {
+        return None;
+    }
+
     let suffix = match arg.get(arg.len() - 1..)? {
         "k" | "K" => KB,
         "m" | "M" => MB,
@@ -75,6 +83,15 @@ mod parse_memsize_tests {
     fn test_parse_memsize(#[case] input: &str, #[case] expected: u32) {
         let actual = parse_memsize(input).expect("parse should succeed");
         assert_eq!(expected, actual);
+    }
+
+    #[rstest]
+    #[case("")]
+    #[case("0k")]
+    #[case("0m")]
+    #[case("0g")]
+    fn test_parse_memsize_failures(#[case] input: &str) {
+        assert!(parse_memsize(input).is_none());
     }
 }
 
