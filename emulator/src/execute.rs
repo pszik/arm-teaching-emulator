@@ -331,37 +331,44 @@ impl ArmEmulator {
 
         let mut addr = self.cpu.get_reg(rn);
         for r in reg_list {
-            let val = self.cpu.get_reg(r);
             match (op, mode) {
                 (BlockOp::ldm, BlockMode::ed) => {
                     addr += 4;
-                    self.memory.write_word(addr, val)?;
+                    let val = self.memory.read_word(addr)?;
+                    self.cpu.set_reg(r, val);
                 }
                 (BlockOp::ldm, BlockMode::fd) => {
-                    self.memory.write_word(addr, val)?;
+                    let val = self.memory.read_word(addr)?;
                     addr += 4;
+                    self.cpu.set_reg(r, val);
                 }
                 (BlockOp::ldm, BlockMode::ea) => {
                     addr -= 4;
-                    self.memory.write_word(addr, val)?;
+                    let val = self.memory.read_word(addr)?;
+                    self.cpu.set_reg(r, val);
                 }
                 (BlockOp::ldm, BlockMode::fa) => {
-                    self.memory.write_word(addr, val)?;
+                    let val = self.memory.read_word(addr)?;
                     addr -= 4;
+                    self.cpu.set_reg(r, val);
                 }
                 (BlockOp::stm, BlockMode::fa) => {
+                    let val = self.cpu.get_reg(r);
                     addr += 4;
                     self.memory.write_word(addr, val)?;
                 }
                 (BlockOp::stm, BlockMode::ea) => {
+                    let val = self.cpu.get_reg(r);
                     self.memory.write_word(addr, val)?;
                     addr += 4;
                 }
                 (BlockOp::stm, BlockMode::fd) => {
+                    let val = self.cpu.get_reg(r);
                     addr -= 4;
                     self.memory.write_word(addr, val)?;
                 }
                 (BlockOp::stm, BlockMode::ed) => {
+                    let val = self.cpu.get_reg(r);
                     self.memory.write_word(addr, val)?;
                     addr -= 4;
                 }
