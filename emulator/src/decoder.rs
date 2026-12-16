@@ -333,7 +333,7 @@ mod tests {
 
     #[rstest]
     #[case(0b1101_101_1_000000000000000000001111,
-           Instr { cc: CondCode::le, op: Op::Branch { link: true, target: 15 } })]
+           Instr { cc: CondCode::le, op: Op::Branch { link: true, target: 60 } })]
     #[case(0b1110_000000_0_1_0000_0100_0100_1001_1000,
            Instr { cc: CondCode::al, op: Op::Mul { s: true, rd: Reg::r0, rm: Reg::r8, rs: Reg::r4 } })]
     fn test_decode(#[case] code: u32, #[case] expected: Instr) {
