@@ -188,9 +188,9 @@ impl ArmEmulator {
         let code = self.memory.read_word(addr)?;
         // decode
         let instr = decoder::decode(code)?;
-        self.cpu.set_reg(Reg::pc, self.cpu.get_reg(Reg::pc) + 4);
         // execute
         self.state = self.execute(instr)?;
+        self.cpu.set_reg(Reg::pc, self.cpu.get_reg(Reg::pc) + 4);
         Ok(self.state.clone())
     }
 

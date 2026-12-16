@@ -127,6 +127,15 @@ impl ArmEmulator {
 
     fn execute_mov_op(&mut self, op: DataMovOp, s: bool, rd: Reg, op2: Operand) {
         let (mut value, shifter_carry) = self.resolve_operand(op2);
+        if let Operand::Reg(Reg::pc) = op2 {
+            value += 8;
+        } else if let Operand::RegShift(Reg::pc, sh) = op2 {
+            match sh.shift_size() {
+                ShiftSize::Imm(_) => value += 8,
+                ShiftSize::Reg(_) => value += 12,
+            }
+        }
+
         if op == DataMovOp::mvn {
             value = !value;
         }
@@ -142,7 +151,16 @@ impl ArmEmulator {
 
     fn execute_cmp_op(&mut self, op: DataCmpOp, rn: Reg, op2: Operand) {
         let x = self.cpu.get_reg(rn);
-        let (y, shifter_carry) = self.resolve_operand(op2);
+        let (mut y, shifter_carry) = self.resolve_operand(op2);
+        if let Operand::Reg(Reg::pc) = op2 {
+            y += 8;
+        } else if let Operand::RegShift(Reg::pc, sh) = op2 {
+            match sh.shift_size() {
+                ShiftSize::Imm(_) => y += 8,
+                ShiftSize::Reg(_) => y += 12,
+            }
+        }
+
         let alu::AluOut {
             result,
             carry,
@@ -249,7 +267,7 @@ impl ArmEmulator {
     }
 
     fn execute_memory_op(&mut self, op: MemOp, rd: Reg, addr: Address) -> EmuResult<()> {
-        let (base, offset, mut addr) = self.resolve_address(addr)?;
+        let (_, offset, addr) = self.resolve_address(addr)?;
         if let Operand::Reg(Reg::r15) = offset {
             return Err(EmuError::InvalidParams {
                 reason: String::from("cannot load or store with R15 as memory offset"),
@@ -258,10 +276,6 @@ impl ArmEmulator {
             return Err(EmuError::InvalidParams {
                 reason: String::from("cannot load or store with R15 as memory offset"),
             });
-        }
-
-        if base == Reg::r15 && (op == MemOp::str || op == MemOp::strb) {
-            addr += 12;
         }
 
         match op {
@@ -279,11 +293,17 @@ impl ArmEmulator {
                 self.cpu.set_reg(rd, x as u32);
             }
             MemOp::str => {
-                let x = self.cpu.get_reg(rd);
+                let mut x = self.cpu.get_reg(rd);
+                if rd == Reg::pc {
+                    x += 12;
+                }
                 self.memory.write_word(addr, x)?;
             }
             MemOp::strb => {
-                let x = self.cpu.get_reg(rd);
+                let mut x = self.cpu.get_reg(rd);
+                if rd == Reg::pc {
+                    x += 12;
+                }
                 self.memory.write_byte(addr, x as u8)?;
             }
         };
