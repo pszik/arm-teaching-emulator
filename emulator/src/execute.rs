@@ -80,9 +80,15 @@ impl ArmEmulator {
             Op::Mul { s, rd, rm, rs } => self.execute_mul_op(s, rd, rm, rs)?,
             Op::Mla { s, rd, rm, rs, rn } => self.execute_mla_op(s, rd, rm, rs, rn)?,
             Op::Mem { op, rd, addr } => self.execute_memory_op(op, rd, addr)?,
+            Op::Block {
+                op,
+                mode,
+                rn,
+                reg_list,
+                write_back,
+            } => self.execute_block_op(op, mode, rn, reg_list, write_back)?,
             Op::Branch { link, target } => self.execute_branch_op(target, link),
             Op::Swi { value } => return self.execute_swi(value),
-            _ => return Err(EmuError::Internal(String::from("unimplemented operation"))),
         }
 
         Ok(EmuState::Running)
@@ -281,6 +287,70 @@ impl ArmEmulator {
                 self.memory.write_byte(addr, x as u8)?;
             }
         };
+        Ok(())
+    }
+
+    fn execute_block_op(
+        &mut self,
+        op: BlockOp,
+        mode: BlockMode,
+        rn: Reg,
+        reg_list: Vec<Reg>,
+        write_back: bool,
+    ) -> EmuResult<()> {
+        if reg_list.is_empty() {
+            return Err(EmuError::InvalidParams {
+                reason: String::from("register list cannot be empty in block transfer"),
+            });
+        }
+        if rn == Reg::r15 {
+            return Err(EmuError::InvalidParams {
+                reason: String::from("R15 is not a valid base for LDM/STM"),
+            });
+        }
+
+        let mut addr = self.cpu.get_reg(rn);
+        for r in reg_list {
+            let val = self.cpu.get_reg(r);
+            match (op, mode) {
+                (BlockOp::ldm, BlockMode::ed) => {
+                    addr += 4;
+                    self.memory.write_word(addr, val)?;
+                }
+                (BlockOp::ldm, BlockMode::fd) => {
+                    self.memory.write_word(addr, val)?;
+                    addr += 4;
+                }
+                (BlockOp::ldm, BlockMode::ea) => {
+                    addr -= 4;
+                    self.memory.write_word(addr, val)?;
+                }
+                (BlockOp::ldm, BlockMode::fa) => {
+                    self.memory.write_word(addr, val)?;
+                    addr -= 4;
+                }
+                (BlockOp::stm, BlockMode::fa) => {
+                    addr += 4;
+                    self.memory.write_word(addr, val)?;
+                }
+                (BlockOp::stm, BlockMode::ea) => {
+                    self.memory.write_word(addr, val)?;
+                    addr += 4;
+                }
+                (BlockOp::stm, BlockMode::fd) => {
+                    addr -= 4;
+                    self.memory.write_word(addr, val)?;
+                }
+                (BlockOp::stm, BlockMode::ed) => {
+                    self.memory.write_word(addr, val)?;
+                    addr -= 4;
+                }
+            }
+
+            if write_back {
+                self.cpu.set_reg(rn, addr);
+            }
+        }
         Ok(())
     }
 
