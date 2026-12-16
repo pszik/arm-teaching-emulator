@@ -72,8 +72,14 @@ fn decode_cond_code(code: u32) -> EmuResult<CondCode> {
 
 fn decode_branch(code: u32) -> Op {
     let link = code.bit(24) == 1;
-    let target = code.bits(23, 0);
-    Op::Branch { link, target }
+    let mut target = code.bits(23, 0);
+    if target.bit(23) == 1 {
+        target |= 0xff000000;
+    }
+    Op::Branch {
+        link,
+        target: target << 2,
+    }
 }
 
 fn decode_multiply(code: u32) -> Op {
