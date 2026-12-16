@@ -157,6 +157,11 @@ impl ArmEmulator {
         }
     }
 
+    /// Immediately temrinate the running program.
+    pub fn halt(&mut self) {
+        self.state = EmuState::Terminated;
+    }
+
     /// If this emulator is [awaiting input](EmuState::AwaitingInput), write the given value into R0 and
     /// set the state to [Running](EmuState::Running);
     pub fn provide_input(&mut self, c: char) {
@@ -186,6 +191,16 @@ impl ArmEmulator {
         self.cpu.set_reg(Reg::pc, self.cpu.get_reg(Reg::pc) + 4);
         // execute
         self.state = self.execute(instr)?;
+        Ok(self.state.clone())
+    }
+
+    pub fn cycle(&mut self, steps: u8) -> EmuResult<EmuState> {
+        for _ in 0..steps {
+            if self.state != EmuState::Running {
+                break;
+            }
+            self.step()?;
+        }
         Ok(self.state.clone())
     }
 }

@@ -14,7 +14,7 @@
 use std::time::Duration;
 
 use crate::widgets::*;
-use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind};
+use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use emulator::{ArmEmulator, EmuState};
 use ratatui::{
     DefaultTerminal, Frame,
@@ -100,7 +100,7 @@ impl UnarmedApp {
                 }
                 EmuState::AwaitingNumOutput(n) => {
                     let s = n.to_string();
-                    self.state.terminal_buffer.extend(s.chars());
+                    self.state.terminal_buffer.push_str(&s);
                     self.emulator.resume();
                 }
                 _ => (),
@@ -128,31 +128,108 @@ impl UnarmedApp {
     }
 
     fn handle_key_event(&mut self, event: KeyEvent) -> std::io::Result<()> {
+        if event.code == KeyCode::Char('c') && event.modifiers.contains(KeyModifiers::CONTROL) {
+            // SIGINT
+            self.running = false;
+            return Ok(());
+        }
+
         if event.kind != KeyEventKind::Press {
             return Ok(());
         }
 
         match event.code {
-            KeyCode::Char('q') => {
+            KeyCode::Char('q') if *self.emulator.state() != EmuState::AwaitingInput => {
                 self.running = false;
             }
-            KeyCode::Char('s') => {
-                if *self.emulator.state() == EmuState::Halted {
-                    self.emulator.start();
-                }
-                if let Err(e) = self.emulator.step() {
-                    self.state.terminal_buffer.push('\n');
-                    self.state.terminal_buffer.extend(e.to_string().chars());
-                }
+            KeyCode::Tab if *self.emulator.state() != EmuState::AwaitingInput => {
+                self.state.focus = self.state.focus.next();
             }
-            KeyCode::Char('R') if *self.emulator.state() == EmuState::Terminated => {
-                self.emulator.reset();
-                self.state.terminal_buffer.clear();
-            }
-            KeyCode::Tab => self.state.focus = self.state.focus.next(),
-            _ => (),
+            _ => match self.emulator.state() {
+                EmuState::Halted => self.handle_key_event_halted(event)?,
+                EmuState::Running => self.handle_key_event_running(event)?,
+                EmuState::Paused => self.handle_key_event_paused(event)?,
+                EmuState::AwaitingInput => self.handle_key_event_awaiting_input(event)?,
+                EmuState::Terminated => self.handle_key_event_terminated(event)?,
+                _ => (), // no unique key events when awaiting output
+            },
         }
 
+        Ok(())
+    }
+
+    fn handle_key_event_halted(&mut self, event: KeyEvent) -> std::io::Result<()> {
+        match event.code {
+            KeyCode::Char('r') => {
+                self.emulator.start();
+                if let Err(err) = self.emulator.cycle(100) {
+                    self.state.terminal_buffer.push('\n');
+                    self.state.terminal_buffer.push_str(&err.to_string());
+                }
+            }
+            KeyCode::Char('s') => {
+                self.emulator.start();
+                if let Err(err) = self.emulator.step() {
+                    self.state.terminal_buffer.push('\n');
+                    self.state.terminal_buffer.push_str(&err.to_string());
+                }
+            }
+            _ => (),
+        }
+        Ok(())
+    }
+
+    fn handle_key_event_running(&mut self, event: KeyEvent) -> std::io::Result<()> {
+        match event.code {
+            KeyCode::Char('h') => {
+                self.emulator.halt();
+            }
+            KeyCode::Char('p') => {
+                self.emulator.pause();
+            }
+            KeyCode::Char('s') => {
+                if let Err(e) = self.emulator.step() {
+                    self.state.terminal_buffer.push('\n');
+                    self.state.terminal_buffer.push_str(&e.to_string());
+                }
+            }
+            _ => (),
+        }
+        Ok(())
+    }
+
+    fn handle_key_event_paused(&mut self, event: KeyEvent) -> std::io::Result<()> {
+        match event.code {
+            KeyCode::Char('h') => {
+                self.emulator.halt();
+            }
+            KeyCode::Char('s') => {
+                self.emulator.resume();
+                if let Err(e) = self.emulator.step() {
+                    self.state.terminal_buffer.push('\n');
+                    self.state.terminal_buffer.push_str(&e.to_string());
+                }
+            }
+            _ => (),
+        }
+        Ok(())
+    }
+
+    fn handle_key_event_awaiting_input(&mut self, event: KeyEvent) -> std::io::Result<()> {
+        if let Some(c) = event.code.as_char() {
+            self.state.terminal_buffer.push(c);
+            self.emulator.provide_input(c);
+            self.emulator.resume();
+        }
+
+        Ok(())
+    }
+
+    fn handle_key_event_terminated(&mut self, event: KeyEvent) -> std::io::Result<()> {
+        if event.code == KeyCode::Char('R') {
+            self.emulator.reset();
+            self.state.terminal_buffer.clear();
+        }
         Ok(())
     }
 }
