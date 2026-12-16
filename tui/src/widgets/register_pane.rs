@@ -38,6 +38,7 @@ impl<'a> Widget for &RegisterPane<'a> {
     fn render(self, area: ratatui::prelude::Rect, buf: &mut ratatui::prelude::Buffer) {
         let mut lines = Vec::new();
 
+        #[allow(clippy::needless_range_loop)]
         for i in 0..16 {
             let reg_label = match i {
                 11 => Span::styled("R11 (FP) ", Style::default().bold()),

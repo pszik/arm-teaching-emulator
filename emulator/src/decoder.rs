@@ -153,7 +153,7 @@ fn decode_block(code: u32) -> Op {
     let reg_list_bits = code.bits(15, 0);
     let reg_list = (0..=15)
         .filter(|i| reg_list_bits.bit(*i) == 1)
-        .map(|i| Reg::from_bits(i))
+        .map(Reg::from_bits)
         .collect();
 
     let l = code.bit(20) << 2;

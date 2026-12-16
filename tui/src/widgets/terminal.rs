@@ -14,18 +14,23 @@
 use ratatui::{
     style::Style,
     symbols::border,
-    text::Line,
-    widgets::{Block, Paragraph, Widget},
+    text::{Line, Text},
+    widgets::{Block, Paragraph, Scrollbar, ScrollbarState, StatefulWidget, Widget, Wrap},
 };
 
 pub struct Terminal<'a> {
     focus: bool,
     buffer: &'a str,
+    y_scroll: u16,
 }
 
 impl<'a> Terminal<'a> {
-    pub fn new(focus: bool, buffer: &'a str) -> Terminal<'a> {
-        Terminal { focus, buffer }
+    pub fn new(focus: bool, buffer: &'a str, y_scroll: u16) -> Terminal<'a> {
+        Terminal {
+            focus,
+            buffer,
+            y_scroll,
+        }
     }
 }
 
@@ -61,7 +66,17 @@ impl<'a> Widget for &Terminal<'a> {
                 bottom: 0,
             });
 
-        let content = Paragraph::new(self.buffer).block(block);
-        content.render(area, buf);
+        let buf_lines: Vec<Line> = self.buffer.lines().map(Line::from).collect();
+        let content = Text::from(buf_lines.clone());
+        let content_display = Paragraph::new(content)
+            .block(block)
+            .scroll((self.y_scroll, 0))
+            .wrap(Wrap { trim: true });
+        content_display.render(area, buf);
+
+        let scrollbar = Scrollbar::new(ratatui::widgets::ScrollbarOrientation::VerticalRight);
+        let mut scrollbar_state =
+            ScrollbarState::new(buf_lines.len()).position(self.y_scroll as usize);
+        scrollbar.render(area, buf, &mut scrollbar_state);
     }
 }

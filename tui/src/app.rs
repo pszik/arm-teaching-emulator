@@ -22,7 +22,7 @@ use ratatui::{
     style::Stylize,
     symbols::border,
     text::Line,
-    widgets::{Block, Widget},
+    widgets::{Block, Paragraph, Widget},
 };
 
 fn display_state(state: &EmuState) -> &str {
@@ -59,6 +59,9 @@ impl FocusTarget {
 struct AppState {
     focus: FocusTarget,
     terminal_buffer: String,
+    code_scroll: u16,
+    memory_scroll: u16,
+    terminal_scroll: u16,
 }
 
 impl AppState {
@@ -66,6 +69,9 @@ impl AppState {
         AppState {
             focus: FocusTarget::Terminal,
             terminal_buffer: String::new(),
+            code_scroll: 0,
+            memory_scroll: 0,
+            terminal_scroll: 0,
         }
     }
 }
@@ -116,7 +122,7 @@ impl UnarmedApp {
     }
 
     fn handle_events(&mut self) -> std::io::Result<()> {
-        if event::poll(Duration::from_millis(100))? {
+        if event::poll(Duration::from_micros(33333 /* approx 30fps */))? {
             match event::read()? {
                 Event::Key(ke) => self.handle_key_event(ke)?,
                 Event::Mouse(_) => (),
@@ -145,6 +151,30 @@ impl UnarmedApp {
             KeyCode::Tab if *self.emulator.state() != EmuState::AwaitingInput => {
                 self.state.focus = self.state.focus.next();
             }
+            KeyCode::Up => match self.state.focus {
+                FocusTarget::Code => {
+                    self.state.code_scroll = self.state.code_scroll.saturating_sub(1)
+                }
+                FocusTarget::Memory => {
+                    self.state.memory_scroll = self.state.memory_scroll.saturating_sub(1)
+                }
+                FocusTarget::Terminal => {
+                    self.state.terminal_scroll = self.state.terminal_scroll.saturating_sub(1)
+                }
+                _ => (),
+            },
+            KeyCode::Down => match self.state.focus {
+                FocusTarget::Code => {
+                    self.state.code_scroll = self.state.code_scroll.saturating_add(1)
+                }
+                FocusTarget::Memory => {
+                    self.state.memory_scroll = self.state.memory_scroll.saturating_add(1)
+                }
+                FocusTarget::Terminal => {
+                    self.state.terminal_scroll = self.state.terminal_scroll.saturating_add(1)
+                }
+                _ => (),
+            },
             _ => match self.emulator.state() {
                 EmuState::Halted => self.handle_key_event_halted(event)?,
                 EmuState::Running => self.handle_key_event_running(event)?,
@@ -247,6 +277,12 @@ impl Widget for &UnarmedApp {
             .title(title.centered())
             .border_set(border::THICK);
 
+        if area.width < 61 || area.height < 35 {
+            let txt = Paragraph::new("UNARMEd requires terminal size to be at least 61x35!".bold());
+            txt.block(block).render(area, buf);
+            return;
+        }
+
         let rows = Layout::vertical([
             Constraint::Min(22),
             Constraint::Length(10),
@@ -256,9 +292,6 @@ impl Widget for &UnarmedApp {
 
         let cols = Layout::horizontal([Constraint::Length(23), Constraint::Min(36)]).split(rows[0]);
 
-        let code_mem = Layout::vertical([Constraint::Percentage(50), Constraint::Percentage(50)])
-            .split(cols[1]);
-
         let regs = RegisterPane::new(
             snapshot.registers,
             snapshot.flags,
@@ -266,12 +299,16 @@ impl Widget for &UnarmedApp {
         );
         regs.render(cols[0], buf);
 
+        let code_mem = Layout::vertical([Constraint::Percentage(50), Constraint::Percentage(50)])
+            .split(cols[1]);
+
         let memview = MemoryView::new(snapshot.memory, self.state.focus == FocusTarget::Memory);
         memview.render(code_mem[1], buf);
 
         let terminal = Terminal::new(
             self.state.focus == FocusTarget::Terminal,
             &self.state.terminal_buffer,
+            self.state.terminal_scroll,
         );
         terminal.render(rows[1], buf);
 
