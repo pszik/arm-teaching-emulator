@@ -292,6 +292,14 @@ pub struct Image {
     pub entry: u32,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Directive {
+    Defb(Vec<u8>),
+    Defw(Vec<u32>),
+    Defs(u32),
+    Align,
+}
+
 /// A single element parsed from an assembly file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ParsedItem {
@@ -300,7 +308,7 @@ pub enum ParsedItem {
     /// A literal instruction
     Instr(Instr),
     /// An assembler directive (e.g. `defb`)
-    Directive,
+    Directive(Directive),
     /// A pseudo-instruction (e.g. `cmp r0, #-5`)
     PseudoInstr,
 }

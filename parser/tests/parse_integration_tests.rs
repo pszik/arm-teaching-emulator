@@ -3,6 +3,9 @@ use parser;
 
 const SAMPLE_INPUT: &str = "
 ; sample file 1 
+data:
+    defw 2, 4, 8, 16, 32
+    align
     add r0, r0, #5
 foo:
     subs r2, r1, r3
@@ -62,6 +65,9 @@ fn test_parse_program_1() {
         },
     };
     let expected = vec![
+        ParsedItem::Label(String::from("data")),
+        ParsedItem::Directive(Directive::Defw(vec![2, 4, 8, 16, 32])),
+        ParsedItem::Directive(Directive::Align),
         ParsedItem::Instr(instr1),
         ParsedItem::Label(String::from("foo")),
         ParsedItem::Instr(instr2),

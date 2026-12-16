@@ -14,12 +14,12 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 mod atoms;
+mod directives;
 mod lexer;
 mod macros;
 mod mnemonics;
 
-use crate::lexer::*;
-use crate::mnemonics::*;
+use crate::{directives::*, lexer::*, mnemonics::*};
 use atoms::*;
 use chumsky::{input::ValueInput, prelude::*};
 use common::{asm_errors::*, *};
@@ -46,20 +46,19 @@ fn get_line(pos: usize, index: &LineIndex) -> (usize, i32) {
 
 /// Attempt to parse the provided input as an entire assembly program.
 pub fn parse_program(program_text: &str) -> AsmResult<Vec<ParsedItem>> {
-    let program_text_lower = &program_text.to_ascii_lowercase();
     // maps char number to line number
     let mut line_starts = BTreeMap::new();
     let mut current_line = 1;
     line_starts.insert(0, 1);
-    for (i, c) in program_text_lower.char_indices() {
+    for (i, c) in program_text.char_indices() {
         if c == '\n' {
             current_line += 1;
             line_starts.insert(i + 1, current_line);
         }
     }
 
-    let eoi = (program_text_lower.len()..program_text_lower.len()).into();
-    let tokens = lexer::lex(program_text_lower);
+    let eoi = (program_text.len()..program_text.len()).into();
+    let tokens = lexer::lex(program_text);
     let input = tokens.as_slice().map(eoi, |tok| (&tok.inner, &tok.span));
 
     assembly_file().parse(input).into_result().map_err(|es| {
@@ -185,6 +184,10 @@ asm_parser!(pub newlines -> () {
     just(AsmToken::Newline).repeated().ignored()
 });
 
+asm_parser!(pub directive -> ParsedItem {
+    choice((defb(), defw(), align())).then_ignore(newlines()).map(ParsedItem::Directive)
+});
+
 asm_parser!(pub label_decl -> ParsedItem {
     select! { AsmToken::Ident(lbl) => lbl }
         .from_str()
@@ -195,7 +198,7 @@ asm_parser!(pub label_decl -> ParsedItem {
 });
 
 asm_parser!(pub assembly_file -> Vec<ParsedItem> {
-    let file_elem = choice((instr(), label_decl()));
+    let file_elem = choice((directive(), instr(), label_decl()));
     newlines()
         .ignore_then(file_elem.repeated().at_least(1).collect::<Vec<_>>())
         .then_ignore(newlines())

@@ -17,7 +17,7 @@
 pub mod encoder;
 
 use crate::encoder::Encodable;
-use common::{Image, ParsedItem, asm_errors::*};
+use common::{Directive, Image, ParsedItem, asm_errors::*};
 use std::collections::{BTreeMap, HashMap};
 
 pub fn assemble_program(program_text: &str) -> AsmResult<Image> {
@@ -39,6 +39,28 @@ pub fn assemble_program(program_text: &str) -> AsmResult<Image> {
                 let encoded_instr = instr.encode()?;
                 image.code.insert(current_address, encoded_instr);
                 current_address += 4;
+            }
+            ParsedItem::Directive(Directive::Align) => {
+                while !current_address.is_multiple_of(4) {
+                    current_address += 1;
+                }
+            }
+            ParsedItem::Directive(Directive::Defb(bytes)) => {
+                let bytes_len = bytes.len();
+                image.bytes.insert(current_address, bytes);
+                current_address += bytes_len as u32;
+            }
+            ParsedItem::Directive(Directive::Defw(words)) => {
+                let mut bytes = Vec::new();
+                for w in words {
+                    bytes.extend(w.to_le_bytes());
+                }
+                let bytes_len = bytes.len();
+                image.bytes.insert(current_address, bytes);
+                current_address += bytes_len as u32;
+            }
+            ParsedItem::Directive(Directive::Defs(size)) => {
+                current_address = current_address.saturating_add(size);
             }
             _ => todo!(),
         }
