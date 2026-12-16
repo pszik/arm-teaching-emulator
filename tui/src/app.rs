@@ -195,6 +195,7 @@ impl UnarmedApp {
                 if let Err(err) = self.emulator.cycle(100) {
                     self.state.terminal_buffer.push('\n');
                     self.state.terminal_buffer.push_str(&err.to_string());
+                    self.emulator.halt();
                 }
             }
             KeyCode::Char('s') => {
@@ -202,6 +203,7 @@ impl UnarmedApp {
                 if let Err(err) = self.emulator.step() {
                     self.state.terminal_buffer.push('\n');
                     self.state.terminal_buffer.push_str(&err.to_string());
+                    self.emulator.halt();
                 }
             }
             _ => (),
@@ -221,6 +223,7 @@ impl UnarmedApp {
                 if let Err(e) = self.emulator.step() {
                     self.state.terminal_buffer.push('\n');
                     self.state.terminal_buffer.push_str(&e.to_string());
+                    self.emulator.halt();
                 }
             }
             _ => (),
