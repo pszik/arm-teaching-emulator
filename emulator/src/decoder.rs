@@ -19,8 +19,7 @@ use common::*;
 /// Attempt to decode a 32-bit integer into an ARM instruction.
 pub fn decode(code: u32) -> EmuResult<Instr> {
     let cond = decode_cond_code(code)?;
-    let determinant = code.bits(27, 25);
-    let op = match determinant {
+    let op = match code.bits(27, 25) {
         0b000 => {
             if code.bits(27, 22) == 0 && code.bits(7, 4) == 0b1001 {
                 decode_multiply(code)
@@ -85,10 +84,10 @@ fn decode_branch(code: u32) -> Op {
 fn decode_multiply(code: u32) -> Op {
     let s = code.bit(20) == 1;
     let a = code.bit(21) == 1;
-    let rd = Reg::try_from(code.bits(19, 16)).expect("4 bits must map to a register");
-    let rn = Reg::try_from(code.bits(15, 12)).expect("4 bits must map to a register");
-    let rs = Reg::try_from(code.bits(11, 8)).expect("4 bits must map to a register");
-    let rm = Reg::try_from(code.bits(3, 0)).expect("4 bits must map to a register");
+    let rd = Reg::from_bits(code.bits(19, 16));
+    let rn = Reg::from_bits(code.bits(15, 12));
+    let rs = Reg::from_bits(code.bits(11, 8));
+    let rm = Reg::from_bits(code.bits(3, 0));
     if a {
         Op::Mla { s, rd, rm, rs, rn }
     } else {
@@ -97,8 +96,8 @@ fn decode_multiply(code: u32) -> Op {
 }
 
 fn decode_memory(code: u32) -> Op {
-    let rd = Reg::try_from(code.bits(15, 12)).expect("4 bits must map to a register");
-    let rn = Reg::try_from(code.bits(19, 16)).expect("4 bits must map to a register");
+    let rd = Reg::from_bits(code.bits(15, 12));
+    let rn = Reg::from_bits(code.bits(19, 16));
 
     let load = code.bit(20) == 1;
     let byte = code.bit(22) == 1;
@@ -125,7 +124,7 @@ fn decode_memory(code: u32) -> Op {
         }
     } else {
         // register offset
-        let rm = Reg::try_from(code.bits(3, 0)).expect("4 bits must map to a register");
+        let rm = Reg::from_bits(code.bits(3, 0));
         let shift_size = (code.bits(11, 7)) as u8;
         let shift = match (code.bits(6, 5), shift_size) {
             (0, _) => Shift::lsl(ShiftSize::Imm(shift_size)),
@@ -149,12 +148,12 @@ fn decode_memory(code: u32) -> Op {
 }
 
 fn decode_block(code: u32) -> Op {
-    let rn = Reg::try_from(code.bits(19, 16)).expect("4 bits must map to a register");
+    let rn = Reg::from_bits(code.bits(19, 16));
 
     let reg_list_bits = code.bits(15, 0);
     let reg_list = (0..=15)
         .filter(|i| reg_list_bits.bit(*i) == 1)
-        .map(|i| Reg::try_from(i).expect("integer 0..15 must map to a register"))
+        .map(|i| Reg::from_bits(i))
         .collect();
 
     let l = code.bit(20) << 2;
@@ -213,7 +212,7 @@ fn decode_shift(code: u32) -> Shift {
             _ => unreachable!("two bits only have four alternatives"),
         }
     } else {
-        let rs = Reg::try_from(code.bits(11, 8)).expect("4 bits must map to a register");
+        let rs = Reg::from_bits(code.bits(11, 8));
         match code.bits(6, 5) {
             0b00 => Shift::lsl(ShiftSize::Reg(rs)),
             0b01 => Shift::lsr(ShiftSize::Reg(rs)),
@@ -225,13 +224,13 @@ fn decode_shift(code: u32) -> Shift {
 }
 
 fn decode_data_processing(code: u32) -> EmuResult<Op> {
-    let rn = Reg::try_from(code.bits(19, 16)).expect("4 bits must map to a register");
-    let rd = Reg::try_from(code.bits(15, 12)).expect("4 bits must map to a register");
+    let rn = Reg::from_bits(code.bits(19, 16));
+    let rd = Reg::from_bits(code.bits(15, 12));
     let s = code.bit(20) == 1;
     let op2 = if code.bit(25) == 1 {
         Operand::Imm(decode_immediate(code))
     } else {
-        let rm = Reg::try_from(code.bits(3, 0)).expect("4 bits must map to a register");
+        let rm = Reg::from_bits(code.bits(3, 0));
         Operand::RegShift(rm, decode_shift(code))
     };
 

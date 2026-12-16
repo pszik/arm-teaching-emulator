@@ -38,6 +38,12 @@ pub enum EmuError {
 impl Display for EmuError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            EmuError::AddrOutOfRange {
+                addr: _,
+                memsize: 0,
+            } => {
+                write!(f, "memory has size 0, no valid addresses")
+            }
             EmuError::AddrOutOfRange { addr, memsize } => write!(
                 f,
                 "address {addr:#010x} out of range (max address is {:#010x})",

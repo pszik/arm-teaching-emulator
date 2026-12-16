@@ -40,27 +40,26 @@ pub enum Reg {
     r15,
 }
 
-impl TryFrom<u32> for Reg {
-    type Error = ();
-    fn try_from(value: u32) -> Result<Self, Self::Error> {
-        match value {
-            0 => Ok(Reg::r0),
-            1 => Ok(Reg::r1),
-            2 => Ok(Reg::r2),
-            3 => Ok(Reg::r3),
-            4 => Ok(Reg::r4),
-            5 => Ok(Reg::r5),
-            6 => Ok(Reg::r6),
-            7 => Ok(Reg::r7),
-            8 => Ok(Reg::r8),
-            9 => Ok(Reg::r9),
-            10 => Ok(Reg::r10),
-            11 => Ok(Reg::r11),
-            12 => Ok(Reg::r12),
-            13 => Ok(Reg::r13),
-            14 => Ok(Reg::r14),
-            15 => Ok(Reg::r15),
-            _ => Err(()),
+impl Reg {
+    pub fn from_bits(bits: u32) -> Reg {
+        match bits & 0xf {
+            0 => Reg::r0,
+            1 => Reg::r1,
+            2 => Reg::r2,
+            3 => Reg::r3,
+            4 => Reg::r4,
+            5 => Reg::r5,
+            6 => Reg::r6,
+            7 => Reg::r7,
+            8 => Reg::r8,
+            9 => Reg::r9,
+            10 => Reg::r10,
+            11 => Reg::r11,
+            12 => Reg::r12,
+            13 => Reg::r13,
+            14 => Reg::r14,
+            15 => Reg::r15,
+            _ => unreachable!("mask 0xf guarantees value 0..15"),
         }
     }
 }
