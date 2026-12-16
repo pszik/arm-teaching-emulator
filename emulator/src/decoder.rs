@@ -129,7 +129,7 @@ fn decode_memory(code: u32) -> Op {
             (2, _) => Shift::asr(ShiftSize::Imm(shift_size)),
             (3, 0) => Shift::rrx,
             (3, _) => Shift::ror(ShiftSize::Imm(shift_size)),
-            _ => panic!("2 bits can only take values 0..3"),
+            _ => unreachable!("2 bits can only take values 0..3"),
         };
         let offset = Operand::RegShift(rm, shift);
         match (write_back, pre_index) {
@@ -165,7 +165,7 @@ fn decode_block(code: u32) -> Op {
         0b001 => (BlockOp::stm, BlockMode::ea),
         0b010 => (BlockOp::stm, BlockMode::fd),
         0b000 => (BlockOp::stm, BlockMode::ed),
-        _ => panic!("3 bits only have 8 possibilities"),
+        _ => unreachable!("3 bits only have 8 possibilities"),
     };
 
     Op::Block {
@@ -195,9 +195,15 @@ fn decode_shift(code: u32) -> Shift {
         let imm = code.bits(11, 7) as u8;
         match code.bits(6, 5) {
             0b00 => Shift::lsl(ShiftSize::Imm(imm)),
-            0b01 => Shift::lsr(ShiftSize::Imm(imm)),
-            0b10 => Shift::asr(ShiftSize::Imm(imm)),
-            0b11 => Shift::ror(ShiftSize::Imm(imm)),
+            0b01 => Shift::lsr(ShiftSize::Imm(if imm == 0 { 32 } else { imm })),
+            0b10 => Shift::asr(ShiftSize::Imm(if imm == 0 { 32 } else { imm })),
+            0b11 => {
+                if imm == 0 {
+                    Shift::rrx
+                } else {
+                    Shift::ror(ShiftSize::Imm(imm))
+                }
+            }
             _ => unreachable!("two bits only have four alternatives"),
         }
     } else {
