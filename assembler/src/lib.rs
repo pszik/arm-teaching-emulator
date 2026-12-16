@@ -20,7 +20,7 @@ use crate::encoder::Encodable;
 use common::{Directive, Image, ParsedItem, asm_errors::*};
 use std::collections::{BTreeMap, HashMap};
 
-pub fn assemble_program(program_text: &str) -> AsmResult<Image> {
+pub fn assemble_program(program_text: &str, memsize: u32) -> AsmResult<Image> {
     let items = parser::parse_program(program_text)?;
     let mut image = Image {
         bytes: BTreeMap::new(),
@@ -38,17 +38,29 @@ pub fn assemble_program(program_text: &str) -> AsmResult<Image> {
             ParsedItem::Instr(instr) => {
                 let encoded_instr = instr.encode()?;
                 image.code.insert(current_address, encoded_instr);
-                current_address += 4;
+                let (addr, overflow) = current_address.overflowing_add(4);
+                if overflow || addr > memsize {
+                    return Err(AsmErr::ProgramTooLarge);
+                }
+                current_address = addr;
             }
             ParsedItem::Directive(Directive::Align) => {
                 while !current_address.is_multiple_of(4) {
-                    current_address += 1;
+                    let (addr, overflow) = current_address.overflowing_add(1);
+                    if overflow || addr > memsize {
+                        return Err(AsmErr::ProgramTooLarge);
+                    }
+                    current_address = addr;
                 }
             }
             ParsedItem::Directive(Directive::Defb(bytes)) => {
                 let bytes_len = bytes.len();
                 image.bytes.insert(current_address, bytes);
-                current_address += bytes_len as u32;
+                let (addr, overflow) = current_address.overflowing_add(bytes_len as u32);
+                if overflow || addr > memsize {
+                    return Err(AsmErr::ProgramTooLarge);
+                }
+                current_address = addr;
             }
             ParsedItem::Directive(Directive::Defw(words)) => {
                 let mut bytes = Vec::new();
@@ -57,10 +69,18 @@ pub fn assemble_program(program_text: &str) -> AsmResult<Image> {
                 }
                 let bytes_len = bytes.len();
                 image.bytes.insert(current_address, bytes);
-                current_address += bytes_len as u32;
+                let (addr, overflow) = current_address.overflowing_add(bytes_len as u32);
+                if overflow || addr > memsize {
+                    return Err(AsmErr::ProgramTooLarge);
+                }
+                current_address = addr;
             }
             ParsedItem::Directive(Directive::Defs(size)) => {
-                current_address = current_address.saturating_add(size);
+                let (addr, overflow) = current_address.overflowing_add(size);
+                if overflow || addr > memsize {
+                    return Err(AsmErr::ProgramTooLarge);
+                }
+                current_address = addr;
             }
             _ => todo!(),
         }

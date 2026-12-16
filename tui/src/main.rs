@@ -98,8 +98,13 @@ mod parse_memsize_tests {
 fn main() -> std::io::Result<()> {
     let args = Args::parse();
 
+    let Some(memsize) = parse_memsize(&args.memsize) else {
+        println!("'{}' is not a valid memory size", args.memsize);
+        exit(1);
+    };
+
     let program_text = std::fs::read_to_string(args.asm_file)?;
-    let image = match assembler::assemble_program(&program_text) {
+    let image = match assembler::assemble_program(&program_text, memsize) {
         Ok(image) => image,
         Err(e) => {
             println!("{e}");
@@ -110,11 +115,6 @@ fn main() -> std::io::Result<()> {
     if args.check {
         return Ok(());
     }
-
-    let Some(memsize) = parse_memsize(&args.memsize) else {
-        println!("'{}' is not a valid memory size", args.memsize);
-        exit(1);
-    };
 
     let mut emulator = ArmEmulator::new(memsize);
     if let Err(e) = emulator.load(image) {
