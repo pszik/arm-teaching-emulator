@@ -138,7 +138,7 @@ fn decode_memory(code: u32) -> Op {
         Operand::RegShift(rm, shift)
     };
     let write_back = code.bit(21) == 1;
-    let post_index = code.bit(24) == 1;
+    let post_index = code.bit(24) == 0;
     let add = code.bit(23) == 1;
     let addr = match (write_back, post_index) {
         (false, _) => Address::Imm { rn, offset, add },

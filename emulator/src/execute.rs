@@ -15,7 +15,7 @@ use super::*;
 use crate::cpu::{alu, shifter};
 
 impl ArmEmulator {
-    fn resolve_operand(&mut self, op: Operand) -> (u32, bool) {
+    fn resolve_operand(&self, op: Operand) -> (u32, bool) {
         match op {
             Operand::Imm(n) => (n, self.cpu.flags.c),
             Operand::Reg(r) => (self.cpu.get_reg(r), self.cpu.flags.c),
@@ -246,7 +246,11 @@ impl ArmEmulator {
                 }
                 let base = self.cpu.get_reg(rn);
                 let (off, _) = self.resolve_operand(offset);
-                if add { Ok(base + off) } else { Ok(base - off) }
+                if add {
+                    Ok(base.wrapping_add(off))
+                } else {
+                    Ok(base.wrapping_sub(off))
+                }
             }
             Address::PreIndex { rn, offset, add } => {
                 if rn == Reg::r15 {
@@ -256,7 +260,11 @@ impl ArmEmulator {
                 }
                 let base = self.cpu.get_reg(rn);
                 let (off, _) = self.resolve_operand(offset);
-                let resolved = if add { base + off } else { base - off };
+                let resolved = if add {
+                    base.wrapping_add(off)
+                } else {
+                    base.wrapping_sub(off)
+                };
                 self.cpu.set_reg(rn, resolved);
                 Ok(resolved)
             }
@@ -268,8 +276,14 @@ impl ArmEmulator {
                 }
                 let base = self.cpu.get_reg(rn);
                 let (off, _) = self.resolve_operand(offset);
-                self.cpu
-                    .set_reg(rn, if add { base + off } else { base - off });
+                self.cpu.set_reg(
+                    rn,
+                    if add {
+                        base.wrapping_add(off)
+                    } else {
+                        base.wrapping_sub(off)
+                    },
+                );
                 Ok(base)
             }
         }
@@ -385,9 +399,14 @@ impl ArmEmulator {
         if link {
             self.cpu.set_reg(Reg::lr, old_pc);
         }
-        let offset = (target as i32) << 2;
-        self.cpu
-            .set_reg(Reg::pc, old_pc.overflowing_add_signed(offset).0);
+        self.cpu.set_reg(
+            Reg::pc,
+            old_pc
+                .overflowing_add(4)
+                .0
+                .overflowing_add_signed(target as i32)
+                .0,
+        );
     }
 
     fn execute_swi(&mut self, code: u32) -> EmuResult<EmuState> {
