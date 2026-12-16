@@ -233,49 +233,50 @@ impl ArmEmulator {
         Ok(())
     }
 
-    fn resolve_address(&mut self, addr: Address) -> EmuResult<(Reg, Operand, u32)> {
+    fn resolve_address(&mut self, addr: Address) -> EmuResult<u32> {
         match addr {
             Address::Label(_) => Err(EmuError::Internal(String::from(
                 "emulator does not support labels as addresses",
             ))),
-            Address::Imm { base, offset } => {
-                let base_val = self.cpu.get_reg(base);
-                let (offset_val, _) = self.resolve_operand(offset);
-                Ok((
-                    base,
-                    offset,
-                    base_val.overflowing_add_signed(offset_val as i32).0,
-                ))
+            Address::Imm { rn, offset, add } => {
+                if rn == Reg::r15 {
+                    return Err(EmuError::InvalidParams {
+                        reason: String::from("R15 is not a valid base register for addresses"),
+                    });
+                }
+                let base = self.cpu.get_reg(rn);
+                let (off, _) = self.resolve_operand(offset);
+                if add { Ok(base + off) } else { Ok(base - off) }
             }
-            Address::PreIndex { base, offset } => {
-                let base_val = self.cpu.get_reg(base);
-                let (offset_val, _) = self.resolve_operand(offset);
-                let base_val_off = base_val.overflowing_add_signed(offset_val as i32).0;
-                self.cpu.set_reg(base, base_val_off);
-                Ok((base, offset, base_val_off))
+            Address::PreIndex { rn, offset, add } => {
+                if rn == Reg::r15 {
+                    return Err(EmuError::InvalidParams {
+                        reason: String::from("R15 is not a valid base register for addresses"),
+                    });
+                }
+                let base = self.cpu.get_reg(rn);
+                let (off, _) = self.resolve_operand(offset);
+                let resolved = if add { base + off } else { base - off };
+                self.cpu.set_reg(rn, resolved);
+                Ok(resolved)
             }
-            Address::PostIndex { base, offset } => {
-                let base_val = self.cpu.get_reg(base);
-                let (offset_val, _) = self.resolve_operand(offset);
-                let base_off = base_val.overflowing_add_signed(offset_val as i32).0;
-                self.cpu.set_reg(base, base_off);
-                Ok((base, offset, base_val))
+            Address::PostIndex { rn, offset, add } => {
+                if rn == Reg::r15 {
+                    return Err(EmuError::InvalidParams {
+                        reason: String::from("R15 is not a valid base register for addresses"),
+                    });
+                }
+                let base = self.cpu.get_reg(rn);
+                let (off, _) = self.resolve_operand(offset);
+                self.cpu
+                    .set_reg(rn, if add { base + off } else { base - off });
+                Ok(base)
             }
         }
     }
 
     fn execute_memory_op(&mut self, op: MemOp, rd: Reg, addr: Address) -> EmuResult<()> {
-        let (_, offset, addr) = self.resolve_address(addr)?;
-        if let Operand::Reg(Reg::r15) = offset {
-            return Err(EmuError::InvalidParams {
-                reason: String::from("cannot load or store with R15 as memory offset"),
-            });
-        } else if let Operand::RegShift(Reg::r15, _) = offset {
-            return Err(EmuError::InvalidParams {
-                reason: String::from("cannot load or store with R15 as memory offset"),
-            });
-        }
-
+        let addr = self.resolve_address(addr)?;
         match op {
             MemOp::ldr => {
                 let word_offset = addr % 4;

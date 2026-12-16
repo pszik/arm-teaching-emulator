@@ -207,18 +207,21 @@ pub enum Address {
     ///
     /// The offset should be set to `Operand::Imm(0)` if no offset is required.
     Imm {
-        base: Reg,
+        rn: Reg,
         offset: Operand,
+        add: bool,
     },
     /// Address of the form `[base, offset]!`.
     PreIndex {
-        base: Reg,
+        rn: Reg,
         offset: Operand,
+        add: bool,
     },
     /// Address of the form `[base], offset`.
     PostIndex {
-        base: Reg,
+        rn: Reg,
         offset: Operand,
+        add: bool,
     },
 }
 

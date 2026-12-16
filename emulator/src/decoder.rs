@@ -95,56 +95,82 @@ fn decode_multiply(code: u32) -> Op {
     }
 }
 
-fn decode_memory(code: u32) -> Op {
-    let rd = Reg::from_bits(code.bits(15, 12));
-    let rn = Reg::from_bits(code.bits(19, 16));
-
-    let load = code.bit(20) == 1;
-    let byte = code.bit(22) == 1;
-    let op = match (load, byte) {
-        (true, true) => MemOp::ldrb,
-        (true, false) => MemOp::ldr,
-        (false, true) => MemOp::strb,
-        (false, false) => MemOp::str,
-    };
-
-    let write_back = code.bit(21) == 1;
-    let pre_index = code.bit(24) == 1;
-    let add_offset = code.bit(23) == 1;
-    let addr = if code.bit(25) == 0 {
-        // immediate offset
-        let mut offset = code.bits(11, 0);
-        if !add_offset {
-            offset = offset.wrapping_neg();
-        }
-
-        Address::Imm {
-            base: rn,
-            offset: Operand::Imm(offset),
-        }
+fn decode_shift(code: u32) -> Shift {
+    let size = if code.bit(4) == 0 {
+        // immediate shift
+        ShiftSize::Imm(code.bits(11, 7) as u8)
     } else {
         // register offset
-        let rm = Reg::from_bits(code.bits(3, 0));
-        let shift_size = (code.bits(11, 7)) as u8;
-        let shift = match (code.bits(6, 5), shift_size) {
-            (0, _) => Shift::lsl(ShiftSize::Imm(shift_size)),
-            (1, 0) => Shift::lsr(ShiftSize::Imm(32)),
-            (1, _) => Shift::lsr(ShiftSize::Imm(shift_size)),
-            (2, 0) => Shift::asr(ShiftSize::Imm(32)),
-            (2, _) => Shift::asr(ShiftSize::Imm(shift_size)),
-            (3, 0) => Shift::rrx,
-            (3, _) => Shift::ror(ShiftSize::Imm(shift_size)),
-            _ => unreachable!("2 bits can only take values 0..3"),
-        };
-        let offset = Operand::RegShift(rm, shift);
-        match (write_back, pre_index) {
-            (false, _) => Address::Imm { base: rn, offset },
-            (true, false) => Address::PostIndex { base: rn, offset },
-            (true, true) => Address::PreIndex { base: rn, offset },
-        }
+        let rs = Reg::from_bits(code.bits(11, 8));
+        ShiftSize::Reg(rs)
     };
 
-    Op::Mem { op, rd, addr }
+    if let ShiftSize::Imm(0) = size {
+        // special encodings
+        match code.bits(6, 5) {
+            0b01 => return Shift::lsr(ShiftSize::Imm(32)),
+            0b10 => return Shift::asr(ShiftSize::Imm(32)),
+            0b11 => return Shift::rrx,
+            _ => (), // no special encoding
+        }
+    }
+
+    match code.bits(6, 5) {
+        0b00 => Shift::lsl(size),
+        0b01 => Shift::lsr(size),
+        0b10 => Shift::asr(size),
+        0b11 => Shift::ror(size),
+        _ => unreachable!("two bits only have four combinations"),
+    }
+}
+
+fn decode_memory(code: u32) -> Op {
+    // decode address
+    let rn = Reg::from_bits(code.bits(19, 16));
+    let offset = if code.bit(25) == 0 {
+        // immediate offset
+        let size = code.bits(11, 0);
+        Operand::Imm(size)
+    } else {
+        // shifted register offset
+        let rm = Reg::from_bits(code.bits(3, 0));
+        let shift = decode_shift(code);
+        Operand::RegShift(rm, shift)
+    };
+    let write_back = code.bit(21) == 1;
+    let post_index = code.bit(24) == 1;
+    let add = code.bit(23) == 1;
+    let addr = match (write_back, post_index) {
+        (false, _) => Address::Imm { rn, offset, add },
+        (true, false) => Address::PreIndex { rn, offset, add },
+        (true, true) => Address::PostIndex { rn, offset, add },
+    };
+
+    let rd = Reg::from_bits(code.bits(15, 12));
+    let load = code.bit(20) == 1;
+    let byte = code.bit(22) == 1;
+    match (load, byte) {
+        (true, true) => Op::Mem {
+            op: MemOp::ldrb,
+            rd,
+            addr,
+        },
+        (true, false) => Op::Mem {
+            op: MemOp::ldr,
+            rd,
+            addr,
+        },
+        (false, true) => Op::Mem {
+            op: MemOp::strb,
+            rd,
+            addr,
+        },
+        (false, false) => Op::Mem {
+            op: MemOp::str,
+            rd,
+            addr,
+        },
+    }
 }
 
 fn decode_block(code: u32) -> Op {
@@ -192,35 +218,6 @@ fn decode_immediate(code: u32) -> u32 {
     let imm = code.bits(7, 0);
     let rot = code.bits(11, 8);
     cpu::shifter::ror(imm, 2 * rot as u8, false).0
-}
-
-fn decode_shift(code: u32) -> Shift {
-    if code.bit(4) == 0 {
-        // immediate shift
-        let imm = code.bits(11, 7) as u8;
-        match code.bits(6, 5) {
-            0b00 => Shift::lsl(ShiftSize::Imm(imm)),
-            0b01 => Shift::lsr(ShiftSize::Imm(if imm == 0 { 32 } else { imm })),
-            0b10 => Shift::asr(ShiftSize::Imm(if imm == 0 { 32 } else { imm })),
-            0b11 => {
-                if imm == 0 {
-                    Shift::rrx
-                } else {
-                    Shift::ror(ShiftSize::Imm(imm))
-                }
-            }
-            _ => unreachable!("two bits only have four alternatives"),
-        }
-    } else {
-        let rs = Reg::from_bits(code.bits(11, 8));
-        match code.bits(6, 5) {
-            0b00 => Shift::lsl(ShiftSize::Reg(rs)),
-            0b01 => Shift::lsr(ShiftSize::Reg(rs)),
-            0b10 => Shift::asr(ShiftSize::Reg(rs)),
-            0b11 => Shift::ror(ShiftSize::Reg(rs)),
-            _ => unreachable!("two bits only have four alternatives"),
-        }
-    }
 }
 
 fn decode_data_processing(code: u32) -> EmuResult<Op> {
