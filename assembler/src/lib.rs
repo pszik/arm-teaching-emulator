@@ -82,6 +82,8 @@ pub fn assemble_program(program_text: &str, memsize: u32) -> AsmResult<Image> {
                 }
                 current_address = addr;
             }
+            ParsedItem::Directive(Directive::Entry) => image.entry = current_address,
+            ParsedItem::Directive(Directive::Origin(addr)) => current_address = addr,
             _ => todo!(),
         }
     }

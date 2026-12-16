@@ -298,6 +298,8 @@ pub enum Directive {
     Defw(Vec<u32>),
     Defs(u32),
     Align,
+    Entry,
+    Origin(u32),
 }
 
 /// A single element parsed from an assembly file.

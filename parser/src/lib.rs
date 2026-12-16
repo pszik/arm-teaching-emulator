@@ -185,7 +185,7 @@ asm_parser!(pub newlines -> () {
 });
 
 asm_parser!(pub directive -> ParsedItem {
-    choice((defb(), defw(), align())).then_ignore(newlines()).map(ParsedItem::Directive)
+    choice((defb(), defw(), defs(), align(), entry(), origin())).then_ignore(newlines()).map(ParsedItem::Directive)
 });
 
 asm_parser!(pub label_decl -> ParsedItem {

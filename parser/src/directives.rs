@@ -48,6 +48,18 @@ asm_parser!(pub align -> Directive {
     just(AsmToken::Ident("align")).to(Directive::Align)
 });
 
+asm_parser!(pub entry -> Directive {
+    just(AsmToken::Ident("entry")).to(Directive::Entry)
+});
+
+asm_parser!(pub defs -> Directive {
+    just(AsmToken::Ident("defs")).ignore_then(select!{AsmToken::Number(n) => n}).map(Directive::Defs)
+});
+
+asm_parser!(pub origin -> Directive {
+    just(AsmToken::Ident("origin")).ignore_then(select!{AsmToken::Number(n) => n}).map(Directive::Origin)
+});
+
 #[cfg(test)]
 mod tests {
     use super::*;
