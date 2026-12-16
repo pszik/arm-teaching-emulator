@@ -201,7 +201,6 @@ impl ArmEmulator {
         if s {
             self.cpu.flags.n = (prod as i32) < 0;
             self.cpu.flags.z = prod == 0;
-            self.cpu.flags.c = false;
         }
 
         Ok(())
@@ -229,7 +228,6 @@ impl ArmEmulator {
         if s {
             self.cpu.flags.n = (sum as i32) < 0;
             self.cpu.flags.z = sum == 0;
-            self.cpu.flags.c = false;
         }
 
         Ok(())
