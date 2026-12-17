@@ -190,8 +190,16 @@ impl ArmEmulator {
         let instr = decoder::decode(code)?;
         self.cpu.add_reg(Reg::pc, 4);
         // execute
-        self.state = self.execute(instr)?;
-        Ok(self.state.clone())
+        match self.execute(instr) {
+            Err(e) => {
+                self.cpu.sub_reg(Reg::pc, 4);
+                Err(e)
+            }
+            Ok(state) => {
+                self.state = state.clone();
+                Ok(state)
+            }
+        }
     }
 
     pub fn cycle(&mut self, steps: u8) -> EmuResult<EmuState> {
