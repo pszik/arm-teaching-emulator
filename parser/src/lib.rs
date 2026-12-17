@@ -125,6 +125,36 @@ asm_parser!(pub operand -> Operand {
     ))
 });
 
+asm_parser!(address -> Address {
+    let no_index =
+        just(AsmToken::LBracket)
+        .ignore_then(reg())
+        .then(comma().ignore_then(operand()).or_not())
+        .then_ignore(just(AsmToken::RBracket))
+        .map(|(rn, offset)| match offset {
+            None => Address::Imm{ rn, offset: Operand::Imm(0), add: true },
+            Some(offset) => Address::Imm { rn, offset, add: true }
+        });
+
+    let pre_index =
+        just(AsmToken::LBracket)
+        .ignore_then(reg())
+        .then(comma().ignore_then(operand()))
+        .then_ignore(just(AsmToken::RBracket))
+        .then_ignore(just(AsmToken::Exlamation))
+        .map(|(rn, offset)| Address::PreIndex { rn, offset, add: true });
+
+    let post_index =
+        just(AsmToken::LBracket)
+        .ignore_then(reg())
+        .then_ignore(just(AsmToken::RBracket))
+        .then_ignore(comma())
+        .then(operand())
+        .map(|(rn, offset)| Address::PostIndex { rn, offset, add: true });
+
+    choice((no_index, pre_index, post_index))
+});
+
 asm_parser!(pub alu_instr -> Instr {
     mnemonic_of_shape(Shape::Alu)
         .then(reg())
@@ -182,6 +212,17 @@ asm_parser!(pub mla_instr -> Instr {
         .map(|((((m, rd), rm), rs), rn)| Instr { cc: m.cond, op: Op::Mla { s: m.s, rd, rm, rs, rn}})
 });
 
+asm_parser!(pub mem_instr -> Instr {
+    mnemonic_of_shape(Shape::Mem)
+        .then(reg())
+        .then_ignore(comma())
+        .then(address())
+        .try_map(|((m, rd), addr), span| match m.op {
+            Opcode::Mem(op) => Ok(Instr { cc: m.cond, op: Op::Mem { op, rd, addr } }),
+            _ => Err(Rich::custom(span, "badly formed opcode"))
+        })
+});
+
 asm_parser!(pub swi_instr -> Instr {
     mnemonic_of_shape(Shape::Swi)
         .then(select! { AsmToken::Number(n) => n })
@@ -197,6 +238,7 @@ asm_parser!(pub instr -> ParsedItem {
                 cmp_instr(),
                 mul_instr(),
                 mla_instr(),
+                mem_instr(),
                 swi_instr()
             ))
         )

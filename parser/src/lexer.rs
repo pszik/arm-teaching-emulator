@@ -43,6 +43,8 @@ pub enum AsmToken<'src> {
     Apostrophe,
     #[token("=")]
     Equals,
+    #[token("!")]
+    Exlamation,
     #[regex(r"[a-zA-Z_.][a-zA-Z0-9_]*")]
     Ident(&'src str),
     #[regex(r"0[xX][0-9a-fA-F]+|[0-9]+", |lex| lex_to_number(lex.slice()))]
@@ -65,6 +67,7 @@ impl<'src> Display for AsmToken<'src> {
             AsmToken::Hash => write!(f, "#"),
             AsmToken::Apostrophe => write!(f, "apostrophe"),
             AsmToken::Equals => write!(f, "="),
+            AsmToken::Exlamation => write!(f, "!"),
             AsmToken::Ident(txt) => write!(f, "'{txt}'"),
             AsmToken::Number(n) => write!(f, "{n}"),
             AsmToken::Newline => write!(f, "newline"),

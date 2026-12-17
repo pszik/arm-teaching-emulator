@@ -154,6 +154,51 @@ impl Encodable for Op {
                 code = (code << 4) | rm.encode()?;
                 Ok(code)
             }
+            Op::Mem { op, rd, addr } => {
+                let (l, b) = match op {
+                    MemOp::ldr => (1, 0),
+                    MemOp::ldrb => (1, 1),
+                    MemOp::str => (0, 0),
+                    MemOp::strb => (0, 1),
+                };
+
+                let i = if let Operand::Imm(_) = addr.offset() {
+                    1
+                } else {
+                    0
+                };
+
+                let p = match addr {
+                    Address::Label(_) => panic!(),
+                    Address::Imm {
+                        rn: _,
+                        offset: _,
+                        add: _,
+                    } => 0,
+                    Address::PreIndex {
+                        rn: _,
+                        offset: _,
+                        add: _,
+                    } => 1,
+                    Address::PostIndex {
+                        rn: _,
+                        offset: _,
+                        add: _,
+                    } => 0,
+                };
+
+                let mut code = 1;
+                code = (code << 1) | i;
+                code = (code << 1) | p;
+                code = (code << 1) | addr.add() as u32;
+                code = (code << 1) | b;
+                code <<= 1; // w bit 
+                code = (code << 1) | l;
+                code = (code << 4) | addr.rn().encode()?;
+                code = (code << 4) | rd.encode()?;
+                code = (code << 12) | addr.offset().encode()?;
+                Ok(code)
+            }
             Op::Block {
                 op,
                 mode,
