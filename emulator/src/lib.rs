@@ -143,7 +143,9 @@ impl ArmEmulator {
 
     /// Set the emulator's state to [Paused](EmuState::Paused).
     pub fn pause(&mut self) {
-        self.state = EmuState::Paused;
+        if self.state != EmuState::Halted && self.state != EmuState::Terminated {
+            self.state = EmuState::Paused;
+        }
     }
 
     /// If this emulator is paused or awaiting IO, set its state to [Running](EmuState::Running).
