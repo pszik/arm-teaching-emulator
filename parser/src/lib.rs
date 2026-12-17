@@ -160,6 +160,28 @@ asm_parser!(pub cmp_instr -> Instr {
         })
 });
 
+asm_parser!(pub mul_instr -> Instr {
+    mnemonic_of_shape(Shape::Mul)
+        .then(reg())
+        .then_ignore(comma())
+        .then(reg())
+        .then_ignore(comma())
+        .then(reg())
+        .map(|(((m, rd), rm), rs)| Instr { cc: m.cond, op: Op::Mul { s: m.s, rd, rm, rs }})
+});
+
+asm_parser!(pub mla_instr -> Instr {
+    mnemonic_of_shape(Shape::Mul)
+        .then(reg())
+        .then_ignore(comma())
+        .then(reg())
+        .then_ignore(comma())
+        .then(reg())
+        .then_ignore(comma())
+        .then(reg())
+        .map(|((((m, rd), rm), rs), rn)| Instr { cc: m.cond, op: Op::Mla { s: m.s, rd, rm, rs, rn}})
+});
+
 asm_parser!(pub swi_instr -> Instr {
     mnemonic_of_shape(Shape::Swi)
         .then(select! { AsmToken::Number(n) => n })
@@ -173,6 +195,8 @@ asm_parser!(pub instr -> ParsedItem {
                 alu_instr(),
                 mov_instr(),
                 cmp_instr(),
+                mul_instr(),
+                mla_instr(),
                 swi_instr()
             ))
         )
