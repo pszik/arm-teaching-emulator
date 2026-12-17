@@ -138,7 +138,7 @@ fn decode_memory(code: u32) -> EmuResult<Op> {
         Operand::RegShift(rm, shift)
     };
     let write_back = code.bit(21) == 1;
-    if write_back && rn == Reg::r15 {
+    if rn == Reg::r15 && (write_back || code.bit(24) == 0) {
         return Err(EmuError::InvalidParams {
             reason: String::from("R15 cannot be used as address base with write back"),
         });
