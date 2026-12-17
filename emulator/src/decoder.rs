@@ -146,10 +146,10 @@ fn decode_memory(code: u32) -> EmuResult<Op> {
 
     let post_index = code.bit(24) == 0;
     let add = code.bit(23) == 1;
-    let addr = match (write_back, post_index) {
-        (false, _) => Address::Imm { rn, offset, add },
-        (true, false) => Address::PreIndex { rn, offset, add },
-        (true, true) => Address::PostIndex { rn, offset, add },
+    let addr = match (post_index, write_back) {
+        (true, _) => Address::PostIndex { rn, offset, add },
+        (false, false) => Address::PreIndex { rn, offset, add },
+        (false, true) => Address::Imm { rn, offset, add },
     };
 
     let rd = Reg::from_bits(code.bits(15, 12));
