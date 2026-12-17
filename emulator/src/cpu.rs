@@ -40,14 +40,33 @@ pub struct Cpu {
 
 impl Cpu {
     /// Returns the current value of the specified register.
+    ///
+    /// If the register is [Reg::r15], the specified offset is added to simulate the prefetch
+    /// behaviour of a real CPU.
     #[inline]
-    pub fn get_reg(&self, r: Reg) -> u32 {
-        self.registers[r as usize]
+    pub fn get_reg(&self, r: Reg, r15_offset: u32) -> u32 {
+        if r == Reg::r15 {
+            self.registers[r as usize] + r15_offset
+        } else {
+            self.registers[r as usize]
+        }
     }
 
     /// Sets the value of the specified register.
     #[inline]
     pub fn set_reg(&mut self, r: Reg, value: u32) {
         self.registers[r as usize] = value
+    }
+
+    /// Adds the given value to the specified register.
+    #[inline]
+    pub fn add_reg(&mut self, r: Reg, value: u32) {
+        self.registers[r as usize] = self.registers[r as usize].overflowing_add(value).0;
+    }
+
+    /// Subtracts the given value from the specified register.
+    #[inline]
+    pub fn sub_reg(&mut self, r: Reg, value: u32) {
+        self.registers[r as usize] = self.registers[r as usize].overflowing_sub(value).0;
     }
 }

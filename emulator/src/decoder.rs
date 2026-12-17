@@ -33,7 +33,7 @@ pub fn decode(code: u32) -> EmuResult<Instr> {
             }
         }
         0b001 => decode_data_processing(code)?,
-        0b010 | 0b011 => decode_memory(code),
+        0b010 | 0b011 => decode_memory(code)?,
         0b100 => decode_block(code),
         0b101 => decode_branch(code),
         0b111 => decode_swi(code),
@@ -124,7 +124,7 @@ fn decode_shift(code: u32) -> Shift {
     }
 }
 
-fn decode_memory(code: u32) -> Op {
+fn decode_memory(code: u32) -> EmuResult<Op> {
     // decode address
     let rn = Reg::from_bits(code.bits(19, 16));
     let offset = if code.bit(25) == 0 {
@@ -138,6 +138,12 @@ fn decode_memory(code: u32) -> Op {
         Operand::RegShift(rm, shift)
     };
     let write_back = code.bit(21) == 1;
+    if write_back && rn == Reg::r15 {
+        return Err(EmuError::InvalidParams {
+            reason: String::from("R15 cannot be used as address base with write back"),
+        });
+    }
+
     let post_index = code.bit(24) == 0;
     let add = code.bit(23) == 1;
     let addr = match (write_back, post_index) {
@@ -150,26 +156,26 @@ fn decode_memory(code: u32) -> Op {
     let load = code.bit(20) == 1;
     let byte = code.bit(22) == 1;
     match (load, byte) {
-        (true, true) => Op::Mem {
+        (true, true) => Ok(Op::Mem {
             op: MemOp::ldrb,
             rd,
             addr,
-        },
-        (true, false) => Op::Mem {
+        }),
+        (true, false) => Ok(Op::Mem {
             op: MemOp::ldr,
             rd,
             addr,
-        },
-        (false, true) => Op::Mem {
+        }),
+        (false, true) => Ok(Op::Mem {
             op: MemOp::strb,
             rd,
             addr,
-        },
-        (false, false) => Op::Mem {
+        }),
+        (false, false) => Ok(Op::Mem {
             op: MemOp::str,
             rd,
             addr,
-        },
+        }),
     }
 }
 
