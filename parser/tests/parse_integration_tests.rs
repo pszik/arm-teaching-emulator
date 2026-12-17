@@ -82,3 +82,75 @@ fn test_parse_program_1() {
         Ok(items) => assert_eq!(expected, items),
     }
 }
+
+const MEMORY_INSTRS: &str = "
+ldr r0, [r1]
+ldr r0, [r1, #4]
+ldr r0, [r1, #4]!
+ldr r0, [r1], #4
+";
+
+#[test]
+fn test_parse_program_2() {
+    let addr1 = Address::Imm {
+        rn: Reg::r1,
+        offset: Operand::Imm(0),
+        add: true,
+    };
+    let addr2 = Address::Imm {
+        rn: Reg::r1,
+        offset: Operand::Imm(4),
+        add: true,
+    };
+    let addr3 = Address::PreIndex {
+        rn: Reg::r1,
+        offset: Operand::Imm(4),
+        add: true,
+    };
+    let addr4 = Address::PostIndex {
+        rn: Reg::r1,
+        offset: Operand::Imm(4),
+        add: true,
+    };
+
+    let expected = vec![
+        ParsedItem::Instr(Instr {
+            cc: CondCode::al,
+            op: Op::Mem {
+                op: MemOp::ldr,
+                rd: Reg::r0,
+                addr: addr1,
+            },
+        }),
+        ParsedItem::Instr(Instr {
+            cc: CondCode::al,
+            op: Op::Mem {
+                op: MemOp::ldr,
+                rd: Reg::r0,
+                addr: addr2,
+            },
+        }),
+        ParsedItem::Instr(Instr {
+            cc: CondCode::al,
+            op: Op::Mem {
+                op: MemOp::ldr,
+                rd: Reg::r0,
+                addr: addr3,
+            },
+        }),
+        ParsedItem::Instr(Instr {
+            cc: CondCode::al,
+            op: Op::Mem {
+                op: MemOp::ldr,
+                rd: Reg::r0,
+                addr: addr4,
+            },
+        }),
+    ];
+
+    let result = parser::parse_program(MEMORY_INSTRS);
+    match result {
+        Err(es) => panic!("{:?}", es),
+        Ok(items) => assert_eq!(expected, items),
+    }
+}

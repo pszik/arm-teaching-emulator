@@ -163,9 +163,9 @@ impl Encodable for Op {
                 };
 
                 let i = if let Operand::Imm(_) = addr.offset() {
-                    1
-                } else {
                     0
+                } else {
+                    1
                 };
 
                 let p = match addr {
@@ -174,7 +174,7 @@ impl Encodable for Op {
                         rn: _,
                         offset: _,
                         add: _,
-                    } => 0,
+                    } => 1,
                     Address::PreIndex {
                         rn: _,
                         offset: _,
@@ -187,15 +187,38 @@ impl Encodable for Op {
                     } => 0,
                 };
 
+                let w = match addr {
+                    Address::PreIndex {
+                        rn: _,
+                        offset: _,
+                        add: _,
+                    }
+                    | Address::PostIndex {
+                        rn: _,
+                        offset: _,
+                        add: _,
+                    } => 1,
+                    _ => 0,
+                };
+
                 let mut code = 1;
                 code = (code << 1) | i;
                 code = (code << 1) | p;
                 code = (code << 1) | addr.add() as u32;
                 code = (code << 1) | b;
-                code <<= 1; // w bit 
+                code = (code << 1) | w;
                 code = (code << 1) | l;
                 code = (code << 4) | addr.rn().encode()?;
                 code = (code << 4) | rd.encode()?;
+
+                // immediate memory offsets limited to 12 bits
+                if let Operand::Imm(n) = addr.offset()
+                    && *n >= 4096
+                {
+                    return Err(AsmErr::EncodingError(String::from(
+                        "immediate memory offsets cannot be larger than 4095",
+                    )));
+                }
                 code = (code << 12) | addr.offset().encode()?;
                 Ok(code)
             }
