@@ -23,6 +23,12 @@ asm_parser!(pub imm -> u32 {
     just(AsmToken::Hash).ignore_then(select! {AsmToken::Number(n)=>n})
 });
 
+asm_parser!(pub neg_imm -> (bool, u32) {
+    just(AsmToken::Hash)
+        .ignore_then(just(AsmToken::Minus).or_not().map(|sign| sign.is_none()))
+        .then(select!{AsmToken::Number(n) => n})
+});
+
 asm_parser!(pub reg -> Reg {
     select! { AsmToken::Ident(r) => r }.try_map(|r, span| match r {
         "r0" => Ok(Reg::r0),
@@ -47,4 +53,8 @@ asm_parser!(pub reg -> Reg {
         "pc" => Ok(Reg::pc),
         _ => Err(Rich::custom(span, format!("'{r}' is not a valid register name")))
     })
+});
+
+asm_parser!(pub neg_reg -> (bool, Reg) {
+    just(AsmToken::Minus).or_not().map(|sign| sign.is_none()).then(reg())
 });

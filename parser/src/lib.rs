@@ -125,32 +125,47 @@ asm_parser!(pub operand -> Operand {
     ))
 });
 
+asm_parser!(address_operand -> (bool, Operand) {
+    let no_operand = empty().to((true, Operand::Imm(0)));
+    let imm_operand = neg_imm().map(|(sign, n)| (sign, Operand::Imm(n)));
+    let shift_operand =
+        neg_reg().then_ignore(comma()).then(shift()).try_map(|((sign, r), sh), span| {
+            if let ShiftSize::Reg(_) = sh.shift_size() {
+                Err(Rich::custom(span, "shift by register not allowed in addresses"))
+            } else {
+                Ok((sign, Operand::RegShift(r, sh)))
+            }
+        });
+
+    choice((shift_operand, imm_operand, no_operand))
+});
+
 asm_parser!(address -> Address {
     let no_index =
         just(AsmToken::LBracket)
         .ignore_then(reg())
-        .then(comma().ignore_then(operand()).or_not())
+        .then(comma().ignore_then(address_operand()).or_not())
         .then_ignore(just(AsmToken::RBracket))
         .map(|(rn, offset)| match offset {
             None => Address::Imm{ rn, offset: Operand::Imm(0), add: true },
-            Some(offset) => Address::Imm { rn, offset, add: true }
+            Some((add, offset)) => Address::Imm { rn, offset, add}
         });
 
     let pre_index =
         just(AsmToken::LBracket)
         .ignore_then(reg())
-        .then(comma().ignore_then(operand()))
+        .then(comma().ignore_then(address_operand()))
         .then_ignore(just(AsmToken::RBracket))
         .then_ignore(just(AsmToken::Exlamation))
-        .map(|(rn, offset)| Address::PreIndex { rn, offset, add: true });
+        .map(|(rn, (add, offset))| Address::PreIndex { rn, offset, add });
 
     let post_index =
         just(AsmToken::LBracket)
         .ignore_then(reg())
         .then_ignore(just(AsmToken::RBracket))
         .then_ignore(comma())
-        .then(operand())
-        .map(|(rn, offset)| Address::PostIndex { rn, offset, add: true });
+        .then(address_operand())
+        .map(|(rn, (add, offset))| Address::PostIndex { rn, offset, add });
 
     choice((pre_index, post_index, no_index))
 });
