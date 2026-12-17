@@ -20,7 +20,7 @@ use std::collections::{BTreeMap, HashMap};
 
 /// Represents an ARM32 register.
 #[allow(non_camel_case_types)]
-#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Reg {
     r0,
     r1,
