@@ -20,73 +20,106 @@ use crate::encoder::Encodable;
 use common::{Directive, Image, ParsedItem, asm_errors::*};
 use std::collections::{BTreeMap, HashMap};
 
-pub fn assemble_program(program_text: &str, memsize: u32) -> AsmResult<Image> {
-    let items = parser::parse_program(program_text)?;
-    let mut image = Image {
-        bytes: BTreeMap::new(),
-        code: BTreeMap::new(),
-        symbols: HashMap::new(),
-        entry: 0,
-    };
-    let mut current_address = 0;
+struct LayoutData {
+    symbols: HashMap<String, u32>,
+    items: BTreeMap<u32, ParsedItem>,
+}
 
+fn compute_layout(items: Vec<ParsedItem>, memsize: u32) -> AsmResult<LayoutData> {
+    let mut layout_data = LayoutData {
+        symbols: HashMap::new(),
+        items: BTreeMap::new(),
+    };
+
+    let mut current_address = 0;
+    let mut overflow: bool;
     for item in items {
+        layout_data.items.insert(current_address, item.clone());
         match item {
             ParsedItem::Label(lbl) => {
-                image.symbols.insert(lbl, current_address);
+                layout_data.symbols.insert(lbl, current_address);
             }
-            ParsedItem::Instr(instr) => {
-                let encoded_instr = instr.encode()?;
-                image.code.insert(current_address, encoded_instr);
-                let (addr, overflow) = current_address.overflowing_add(4);
-                if overflow || addr > memsize {
+            ParsedItem::Instr(_) => {
+                (current_address, overflow) = current_address.overflowing_add(4);
+                if overflow || current_address > memsize {
                     return Err(AsmErr::ProgramTooLarge);
-                }
-                current_address = addr;
-            }
-            ParsedItem::Directive(Directive::Align) => {
-                while !current_address.is_multiple_of(4) {
-                    let (addr, overflow) = current_address.overflowing_add(1);
-                    if overflow || addr > memsize {
-                        return Err(AsmErr::ProgramTooLarge);
-                    }
-                    current_address = addr;
                 }
             }
             ParsedItem::Directive(Directive::Defb(bytes)) => {
-                let bytes_len = bytes.len();
-                image.bytes.insert(current_address, bytes);
-                let (addr, overflow) = current_address.overflowing_add(bytes_len as u32);
-                if overflow || addr > memsize {
+                (current_address, overflow) = current_address.overflowing_add(bytes.len() as u32);
+                if overflow || current_address > memsize {
                     return Err(AsmErr::ProgramTooLarge);
                 }
+            }
+            ParsedItem::Directive(Directive::Defw(words)) => {
+                (current_address, overflow) =
+                    current_address.overflowing_add((words.len() * 4) as u32);
+                if overflow || current_address > memsize {
+                    return Err(AsmErr::ProgramTooLarge);
+                }
+            }
+            ParsedItem::Directive(Directive::Defs(n)) => {
+                (current_address, overflow) = current_address.overflowing_add(n);
+                if overflow || current_address > memsize {
+                    return Err(AsmErr::ProgramTooLarge);
+                }
+            }
+            ParsedItem::Directive(Directive::Origin(addr)) => {
                 current_address = addr;
+                if current_address > memsize {
+                    return Err(AsmErr::ProgramTooLarge);
+                }
+            }
+            ParsedItem::Directive(Directive::Align) => {
+                while !current_address.is_multiple_of(4) {
+                    (current_address, overflow) = current_address.overflowing_add(1);
+                    if overflow || current_address > memsize {
+                        return Err(AsmErr::ProgramTooLarge);
+                    }
+                }
+            }
+            _ => (),
+        }
+    }
+
+    Ok(layout_data)
+}
+
+fn produce_code(layout: LayoutData) -> AsmResult<Image> {
+    let mut image = Image {
+        bytes: BTreeMap::new(),
+        code: BTreeMap::new(),
+        symbols: layout.symbols,
+        entry: 0,
+    };
+
+    for (addr, item) in layout.items {
+        match item {
+            ParsedItem::Instr(instr) => {
+                image.code.insert(addr, instr.encode()?);
+            }
+            ParsedItem::Directive(Directive::Defb(bytes)) => {
+                image.bytes.insert(addr, bytes);
             }
             ParsedItem::Directive(Directive::Defw(words)) => {
                 let mut bytes = Vec::new();
-                for w in words {
-                    bytes.extend(w.to_le_bytes());
+                for word in words {
+                    bytes.extend(word.to_le_bytes());
                 }
-                let bytes_len = bytes.len();
-                image.bytes.insert(current_address, bytes);
-                let (addr, overflow) = current_address.overflowing_add(bytes_len as u32);
-                if overflow || addr > memsize {
-                    return Err(AsmErr::ProgramTooLarge);
-                }
-                current_address = addr;
+                image.bytes.insert(addr, bytes);
             }
-            ParsedItem::Directive(Directive::Defs(size)) => {
-                let (addr, overflow) = current_address.overflowing_add(size);
-                if overflow || addr > memsize {
-                    return Err(AsmErr::ProgramTooLarge);
-                }
-                current_address = addr;
+            ParsedItem::Directive(Directive::Entry) => {
+                image.entry = addr;
             }
-            ParsedItem::Directive(Directive::Entry) => image.entry = current_address,
-            ParsedItem::Directive(Directive::Origin(addr)) => current_address = addr,
-            _ => todo!(),
+            _ => (),
         }
     }
 
     Ok(image)
+}
+
+pub fn assemble_program(program_text: &str, memsize: u32) -> AsmResult<Image> {
+    let items = parser::parse_program(program_text)?;
+    let layout = compute_layout(items, memsize)?;
+    produce_code(layout)
 }
