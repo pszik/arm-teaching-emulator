@@ -46,7 +46,7 @@ impl Cpu {
     #[inline]
     pub fn get_reg(&self, r: Reg, r15_offset: u32) -> u32 {
         if r == Reg::r15 {
-            self.registers[r as usize] + r15_offset
+            self.registers[r as usize].wrapping_add(r15_offset)
         } else {
             self.registers[r as usize]
         }
