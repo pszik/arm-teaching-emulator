@@ -381,7 +381,12 @@ impl ArmEmulator {
                     buf.push(b);
                     addr += 1;
                 }
-                Ok(EmuState::AwaitingStrOutput(String::from_utf8(buf).unwrap()))
+                match String::from_utf8(buf) {
+                    Err(_) => Err(EmuError::InvalidParams {
+                        reason: String::from("bytes did not form a valid utf-8 string"),
+                    }),
+                    Ok(s) => Ok(EmuState::AwaitingStrOutput(s)),
+                }
             }
             4 => {
                 let n = self.cpu.get_reg(Reg::r0, 0);
