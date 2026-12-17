@@ -26,6 +26,8 @@ pub enum AsmErr {
     },
     /// A list of errors returned by the parser.
     ParseErrors { errors: Vec<String> },
+    /// Returned when the encoder encounters an instruction form it can't encode.
+    EncodingError(String),
     /// Returned when the assembled program becomes too large for the emulator's memory.
     ProgramTooLarge,
 }
@@ -53,6 +55,7 @@ impl Display for AsmErr {
                 }
                 write!(f, "{} errors", errors.len())
             }
+            AsmErr::EncodingError(err) => write!(f, "{err}"),
             AsmErr::ProgramTooLarge => write!(f, "program is too large to fit in memory"),
         }
     }

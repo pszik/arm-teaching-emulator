@@ -107,6 +107,8 @@ fn main() -> std::io::Result<()> {
     let image = match assembler::assemble_program(&program_text, memsize) {
         Ok(image) => image,
         Err(e) => {
+            println!("There were assembly errors:");
+            println!();
             println!("{e}");
             exit(1);
         }

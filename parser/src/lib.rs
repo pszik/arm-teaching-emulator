@@ -152,7 +152,7 @@ asm_parser!(address -> Address {
         .then(operand())
         .map(|(rn, offset)| Address::PostIndex { rn, offset, add: true });
 
-    choice((no_index, pre_index, post_index))
+    choice((pre_index, post_index, no_index))
 });
 
 asm_parser!(pub alu_instr -> Instr {
@@ -201,7 +201,7 @@ asm_parser!(pub mul_instr -> Instr {
 });
 
 asm_parser!(pub mla_instr -> Instr {
-    mnemonic_of_shape(Shape::Mul)
+    mnemonic_of_shape(Shape::Mla)
         .then(reg())
         .then_ignore(comma())
         .then(reg())
