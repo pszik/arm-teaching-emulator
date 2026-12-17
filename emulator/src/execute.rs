@@ -280,7 +280,7 @@ impl ArmEmulator {
         op: BlockOp,
         mode: BlockMode,
         rn: Reg,
-        reg_list: Vec<Reg>,
+        mut reg_list: Vec<Reg>,
         write_back: bool,
     ) -> EmuResult<()> {
         if reg_list.is_empty() {
@@ -292,6 +292,13 @@ impl ArmEmulator {
             return Err(EmuError::InvalidParams {
                 reason: String::from("R15 is not a valid base for LDM/STM"),
             });
+        }
+
+        reg_list.sort();
+        if (op == BlockOp::ldm && (mode == BlockMode::ea || mode == BlockMode::fa))
+            || (op == BlockOp::stm && (mode == BlockMode::fd || mode == BlockMode::ed))
+        {
+            reg_list.reverse();
         }
 
         let mut addr = self.cpu.get_reg(rn, 4);
@@ -318,22 +325,22 @@ impl ArmEmulator {
                     self.cpu.set_reg(r, val);
                 }
                 (BlockOp::stm, BlockMode::fa) => {
-                    let val = self.cpu.get_reg(r, 4);
+                    let val = self.cpu.get_reg(r, 8);
                     addr += 4;
                     self.memory.write_word(addr, val)?;
                 }
                 (BlockOp::stm, BlockMode::ea) => {
-                    let val = self.cpu.get_reg(r, 4);
+                    let val = self.cpu.get_reg(r, 8);
                     self.memory.write_word(addr, val)?;
                     addr += 4;
                 }
                 (BlockOp::stm, BlockMode::fd) => {
-                    let val = self.cpu.get_reg(r, 4);
+                    let val = self.cpu.get_reg(r, 8);
                     addr -= 4;
                     self.memory.write_word(addr, val)?;
                 }
                 (BlockOp::stm, BlockMode::ed) => {
-                    let val = self.cpu.get_reg(r, 4);
+                    let val = self.cpu.get_reg(r, 8);
                     self.memory.write_word(addr, val)?;
                     addr -= 4;
                 }
