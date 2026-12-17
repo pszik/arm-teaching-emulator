@@ -264,11 +264,11 @@ impl ArmEmulator {
                 self.cpu.set_reg(rd, x as u32);
             }
             MemOp::str => {
-                let x = self.cpu.get_reg(rd, 12);
+                let x = self.cpu.get_reg(rd, 8);
                 self.memory.write_word(addr, x)?;
             }
             MemOp::strb => {
-                let x = self.cpu.get_reg(rd, 12);
+                let x = self.cpu.get_reg(rd, 8);
                 self.memory.write_byte(addr, x as u8)?;
             }
         };
@@ -325,22 +325,22 @@ impl ArmEmulator {
                     self.cpu.set_reg(r, val);
                 }
                 (BlockOp::stm, BlockMode::fa) => {
-                    let val = self.cpu.get_reg(r, 4);
+                    let val = self.cpu.get_reg(r, 8);
                     addr += 4;
                     self.memory.write_word(addr, val)?;
                 }
                 (BlockOp::stm, BlockMode::ea) => {
-                    let val = self.cpu.get_reg(r, 4);
+                    let val = self.cpu.get_reg(r, 8);
                     self.memory.write_word(addr, val)?;
                     addr += 4;
                 }
                 (BlockOp::stm, BlockMode::fd) => {
-                    let val = self.cpu.get_reg(r, 4);
+                    let val = self.cpu.get_reg(r, 8);
                     addr -= 4;
                     self.memory.write_word(addr, val)?;
                 }
                 (BlockOp::stm, BlockMode::ed) => {
-                    let val = self.cpu.get_reg(r, 4);
+                    let val = self.cpu.get_reg(r, 8);
                     self.memory.write_word(addr, val)?;
                     addr -= 4;
                 }
