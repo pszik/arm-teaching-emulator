@@ -17,5 +17,5 @@ make sure your commit messages follow the standard in [Conventional Commits](htt
 
 The automated pipeline uses [Clippy](https://doc.rust-lang.org/stable/clippy/index.html) to 
 check code style, and also checks the standard Rust formatting rules. It's recommended 
-to run both these tools yourself and fixing any issues they raise before opening your
+to run both these tools yourself and fix any issues they raise before opening your
 pull request.
