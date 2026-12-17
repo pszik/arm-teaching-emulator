@@ -49,23 +49,37 @@ impl Encodable for CondCode {
 impl Encodable for Shift {
     fn encode(&self) -> AsmResult<u32> {
         match self {
-            Shift::lsl(ShiftSize::Imm(n)) => Ok((*n as u32) << 3),
+            Shift::lsl(ShiftSize::Imm(n)) => {
+                if *n > 31 {
+                    Err(AsmErr::EncodingError(String::from(
+                        "maximum immediate shift size for LSL is 31",
+                    )))
+                } else {
+                    Ok((*n as u32) << 3)
+                }
+            }
             Shift::lsr(ShiftSize::Imm(n)) => match n {
                 0 => Ok(0), // encoded as lsl #0
                 1..=31 => Ok((*n as u32) << 3 | 0b010),
                 32 => Ok(0b010), // encoded as lsr #0
-                _ => panic!("unreachable"),
+                _ => Err(AsmErr::EncodingError(String::from(
+                    "maximum immediate shift size for LSR is 32",
+                ))),
             },
             Shift::asr(ShiftSize::Imm(n)) => match n {
                 0 => Ok(0), // encoded as lsl #0
                 1..=31 => Ok((*n as u32) << 3 | 0b100),
                 32 => Ok(0b100), // encoded as asr #0
-                _ => panic!("unreachable"),
+                _ => Err(AsmErr::EncodingError(String::from(
+                    "maximum immediate shift size for ASR is 32",
+                ))),
             },
             Shift::ror(ShiftSize::Imm(n)) => match n {
                 0 => Ok(0), // encoded as lsl #0
                 1..=31 => Ok((*n as u32) << 3 | 0b110),
-                _ => panic!("unreachable"),
+                _ => Err(AsmErr::EncodingError(String::from(
+                    "maximum immediate shift size for ROR is 31",
+                ))),
             },
             Shift::lsl(ShiftSize::Reg(r)) => Ok((r.encode()? << 4) | 0b0001),
             Shift::lsr(ShiftSize::Reg(r)) => Ok((r.encode()? << 4) | 0b0011),
@@ -189,11 +203,6 @@ impl Encodable for Op {
 
                 let w = match addr {
                     Address::PreIndex {
-                        rn: _,
-                        offset: _,
-                        add: _,
-                    }
-                    | Address::PostIndex {
                         rn: _,
                         offset: _,
                         add: _,
