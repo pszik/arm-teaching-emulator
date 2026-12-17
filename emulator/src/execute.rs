@@ -18,25 +18,25 @@ impl ArmEmulator {
     fn resolve_operand(&self, op: Operand) -> (u32, bool) {
         match op {
             Operand::Imm(n) => (n, self.cpu.flags.c),
-            Operand::Reg(r) => (self.cpu.get_reg(r), self.cpu.flags.c),
+            Operand::Reg(r) => (self.cpu.get_reg(r, 4), self.cpu.flags.c),
             Operand::RegShift(r, sh) => {
-                let base = self.cpu.get_reg(r);
+                let base = self.cpu.get_reg(r, 4);
                 match sh {
                     Shift::lsl(ShiftSize::Imm(size)) => shifter::lsl(base, size, self.cpu.flags.c),
                     Shift::lsl(ShiftSize::Reg(r)) => {
-                        shifter::lsl(base, self.cpu.get_reg(r) as u8, self.cpu.flags.c)
+                        shifter::lsl(base, self.cpu.get_reg(r, 8) as u8, self.cpu.flags.c)
                     }
                     Shift::lsr(ShiftSize::Imm(size)) => shifter::lsr(base, size, self.cpu.flags.c),
                     Shift::lsr(ShiftSize::Reg(r)) => {
-                        shifter::lsr(base, self.cpu.get_reg(r) as u8, self.cpu.flags.c)
+                        shifter::lsr(base, self.cpu.get_reg(r, 8) as u8, self.cpu.flags.c)
                     }
                     Shift::asr(ShiftSize::Imm(size)) => shifter::asr(base, size, self.cpu.flags.c),
                     Shift::asr(ShiftSize::Reg(r)) => {
-                        shifter::asr(base, self.cpu.get_reg(r) as u8, self.cpu.flags.c)
+                        shifter::asr(base, self.cpu.get_reg(r, 8) as u8, self.cpu.flags.c)
                     }
                     Shift::ror(ShiftSize::Imm(size)) => shifter::ror(base, size, self.cpu.flags.c),
                     Shift::ror(ShiftSize::Reg(r)) => {
-                        shifter::ror(base, self.cpu.get_reg(r) as u8, self.cpu.flags.c)
+                        shifter::ror(base, self.cpu.get_reg(r, 8) as u8, self.cpu.flags.c)
                     }
                     Shift::rrx => shifter::rrx(base, self.cpu.flags.c),
                 }
@@ -95,18 +95,8 @@ impl ArmEmulator {
     }
 
     fn execute_alu_op(&mut self, op: DataAluOp, s: bool, rd: Reg, rn: Reg, op2: Operand) {
-        let x = self.cpu.get_reg(rn);
-        let (mut y, shifter_carry) = self.resolve_operand(op2);
-
-        // modify value returned from PC, sec. 4.5.5
-        if let Operand::Reg(Reg::pc) = op2 {
-            y += 8;
-        } else if let Operand::RegShift(Reg::pc, sh) = op2 {
-            match sh.shift_size() {
-                ShiftSize::Imm(_) => y += 8,
-                ShiftSize::Reg(_) => y += 12,
-            }
-        }
+        let x = self.cpu.get_reg(rn, 4);
+        let (y, shifter_carry) = self.resolve_operand(op2);
 
         let alu::AluOut {
             result,
@@ -127,15 +117,6 @@ impl ArmEmulator {
 
     fn execute_mov_op(&mut self, op: DataMovOp, s: bool, rd: Reg, op2: Operand) {
         let (mut value, shifter_carry) = self.resolve_operand(op2);
-        if let Operand::Reg(Reg::pc) = op2 {
-            value += 8;
-        } else if let Operand::RegShift(Reg::pc, sh) = op2 {
-            match sh.shift_size() {
-                ShiftSize::Imm(_) => value += 8,
-                ShiftSize::Reg(_) => value += 12,
-            }
-        }
-
         if op == DataMovOp::mvn {
             value = !value;
         }
@@ -150,16 +131,8 @@ impl ArmEmulator {
     }
 
     fn execute_cmp_op(&mut self, op: DataCmpOp, rn: Reg, op2: Operand) {
-        let x = self.cpu.get_reg(rn);
-        let (mut y, shifter_carry) = self.resolve_operand(op2);
-        if let Operand::Reg(Reg::pc) = op2 {
-            y += 8;
-        } else if let Operand::RegShift(Reg::pc, sh) = op2 {
-            match sh.shift_size() {
-                ShiftSize::Imm(_) => y += 8,
-                ShiftSize::Reg(_) => y += 12,
-            }
-        }
+        let x = self.cpu.get_reg(rn, 4);
+        let (y, shifter_carry) = self.resolve_operand(op2);
 
         let alu::AluOut {
             result,
@@ -193,8 +166,8 @@ impl ArmEmulator {
             });
         }
 
-        let x = self.cpu.get_reg(rm);
-        let y = self.cpu.get_reg(rs);
+        let x = self.cpu.get_reg(rm, 4);
+        let y = self.cpu.get_reg(rs, 4);
         let (prod, _) = x.overflowing_mul(y);
         self.cpu.set_reg(rd, prod);
 
@@ -218,10 +191,10 @@ impl ArmEmulator {
                 reason: String::from("R15 is not a valid argument to MLA"),
             });
         }
-        let x = self.cpu.get_reg(rm);
-        let y = self.cpu.get_reg(rs);
+        let x = self.cpu.get_reg(rm, 4);
+        let y = self.cpu.get_reg(rs, 4);
         let (prod, _) = x.overflowing_mul(y);
-        let (sum, _) = prod.overflowing_add(self.cpu.get_reg(rn));
+        let (sum, _) = prod.overflowing_add(self.cpu.get_reg(rn, 4));
 
         self.cpu.set_reg(rd, sum);
 
@@ -239,12 +212,7 @@ impl ArmEmulator {
                 "emulator does not support labels as addresses",
             ))),
             Address::Imm { rn, offset, add } => {
-                if rn == Reg::r15 {
-                    return Err(EmuError::InvalidParams {
-                        reason: String::from("R15 is not a valid base register for addresses"),
-                    });
-                }
-                let base = self.cpu.get_reg(rn);
+                let base = self.cpu.get_reg(rn, 4);
                 let (off, _) = self.resolve_operand(offset);
                 if add {
                     Ok(base.wrapping_add(off))
@@ -253,12 +221,7 @@ impl ArmEmulator {
                 }
             }
             Address::PreIndex { rn, offset, add } => {
-                if rn == Reg::r15 {
-                    return Err(EmuError::InvalidParams {
-                        reason: String::from("R15 is not a valid base register for addresses"),
-                    });
-                }
-                let base = self.cpu.get_reg(rn);
+                let base = self.cpu.get_reg(rn, 4);
                 let (off, _) = self.resolve_operand(offset);
                 let resolved = if add {
                     base.wrapping_add(off)
@@ -269,12 +232,7 @@ impl ArmEmulator {
                 Ok(resolved)
             }
             Address::PostIndex { rn, offset, add } => {
-                if rn == Reg::r15 {
-                    return Err(EmuError::InvalidParams {
-                        reason: String::from("R15 is not a valid base register for addresses"),
-                    });
-                }
-                let base = self.cpu.get_reg(rn);
+                let base = self.cpu.get_reg(rn, 4);
                 let (off, _) = self.resolve_operand(offset);
                 self.cpu.set_reg(
                     rn,
@@ -306,17 +264,11 @@ impl ArmEmulator {
                 self.cpu.set_reg(rd, x as u32);
             }
             MemOp::str => {
-                let mut x = self.cpu.get_reg(rd);
-                if rd == Reg::pc {
-                    x += 12;
-                }
+                let x = self.cpu.get_reg(rd, 12);
                 self.memory.write_word(addr, x)?;
             }
             MemOp::strb => {
-                let mut x = self.cpu.get_reg(rd);
-                if rd == Reg::pc {
-                    x += 12;
-                }
+                let x = self.cpu.get_reg(rd, 12);
                 self.memory.write_byte(addr, x as u8)?;
             }
         };
@@ -342,7 +294,7 @@ impl ArmEmulator {
             });
         }
 
-        let mut addr = self.cpu.get_reg(rn);
+        let mut addr = self.cpu.get_reg(rn, 4);
         for r in reg_list {
             match (op, mode) {
                 (BlockOp::ldm, BlockMode::ed) => {
@@ -366,22 +318,22 @@ impl ArmEmulator {
                     self.cpu.set_reg(r, val);
                 }
                 (BlockOp::stm, BlockMode::fa) => {
-                    let val = self.cpu.get_reg(r);
+                    let val = self.cpu.get_reg(r, 4);
                     addr += 4;
                     self.memory.write_word(addr, val)?;
                 }
                 (BlockOp::stm, BlockMode::ea) => {
-                    let val = self.cpu.get_reg(r);
+                    let val = self.cpu.get_reg(r, 4);
                     self.memory.write_word(addr, val)?;
                     addr += 4;
                 }
                 (BlockOp::stm, BlockMode::fd) => {
-                    let val = self.cpu.get_reg(r);
+                    let val = self.cpu.get_reg(r, 4);
                     addr -= 4;
                     self.memory.write_word(addr, val)?;
                 }
                 (BlockOp::stm, BlockMode::ed) => {
-                    let val = self.cpu.get_reg(r);
+                    let val = self.cpu.get_reg(r, 4);
                     self.memory.write_word(addr, val)?;
                     addr -= 4;
                 }
@@ -395,31 +347,25 @@ impl ArmEmulator {
     }
 
     fn execute_branch_op(&mut self, target: u32, link: bool) {
-        let old_pc = self.cpu.get_reg(Reg::pc);
+        let old_pc = self.cpu.get_reg(Reg::pc, 4);
         if link {
             self.cpu.set_reg(Reg::lr, old_pc);
         }
-        self.cpu.set_reg(
-            Reg::pc,
-            old_pc
-                .overflowing_add(4)
-                .0
-                .overflowing_add_signed(target as i32)
-                .0,
-        );
+        self.cpu
+            .set_reg(Reg::pc, old_pc.overflowing_add_signed(target as i32).0);
     }
 
     fn execute_swi(&mut self, code: u32) -> EmuResult<EmuState> {
         match code {
             0 => {
-                let c = self.cpu.get_reg(Reg::r0) as u8 as char;
+                let c = self.cpu.get_reg(Reg::r0, 0) as u8 as char;
                 Ok(EmuState::AwaitingStrOutput(c.to_string()))
             }
             1 => Ok(EmuState::AwaitingInput),
             2 => Ok(EmuState::Terminated),
             3 => {
                 let mut buf = Vec::new();
-                let mut addr = self.cpu.get_reg(Reg::r0);
+                let mut addr = self.cpu.get_reg(Reg::r0, 0);
                 loop {
                     let b = self.memory.read_byte(addr)?;
                     if b == 0 {
@@ -431,7 +377,7 @@ impl ArmEmulator {
                 Ok(EmuState::AwaitingStrOutput(String::from_utf8(buf).unwrap()))
             }
             4 => {
-                let n = self.cpu.get_reg(Reg::r0);
+                let n = self.cpu.get_reg(Reg::r0, 0);
                 Ok(EmuState::AwaitingNumOutput(n as i32))
             }
             _ => Err(EmuError::Internal(format!(

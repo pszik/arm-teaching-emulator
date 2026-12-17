@@ -181,14 +181,14 @@ impl ArmEmulator {
         }
 
         // fetch
-        let addr = self.cpu.get_reg(Reg::pc);
+        let addr = self.cpu.get_reg(Reg::pc, 0);
         if !addr.is_multiple_of(4) {
             return Err(errors::EmuError::Misaligned { addr, align: 4 });
         }
         let code = self.memory.read_word(addr)?;
         // decode
         let instr = decoder::decode(code)?;
-        self.cpu.set_reg(Reg::pc, self.cpu.get_reg(Reg::pc) + 4);
+        self.cpu.add_reg(Reg::pc, 4);
         // execute
         self.state = self.execute(instr)?;
         Ok(self.state.clone())
