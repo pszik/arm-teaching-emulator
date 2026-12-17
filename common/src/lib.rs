@@ -225,6 +225,71 @@ pub enum Address {
     },
 }
 
+impl Address {
+    pub fn rn(&self) -> &Reg {
+        match self {
+            Address::Label(_) => panic!("label has no known rn"),
+            Address::Imm {
+                rn,
+                offset: _,
+                add: _,
+            } => rn,
+            Address::PreIndex {
+                rn,
+                offset: _,
+                add: _,
+            } => rn,
+            Address::PostIndex {
+                rn,
+                offset: _,
+                add: _,
+            } => rn,
+        }
+    }
+
+    pub fn offset(&self) -> &Operand {
+        match self {
+            Address::Label(_) => panic!("label has no known operand"),
+            Address::Imm {
+                rn: _,
+                offset,
+                add: _,
+            } => offset,
+            Address::PreIndex {
+                rn: _,
+                offset,
+                add: _,
+            } => offset,
+            Address::PostIndex {
+                rn: _,
+                offset,
+                add: _,
+            } => offset,
+        }
+    }
+
+    pub fn add(&self) -> bool {
+        match self {
+            Address::Label(_) => panic!("label has no known operand"),
+            Address::Imm {
+                rn: _,
+                offset: _,
+                add,
+            } => *add,
+            Address::PreIndex {
+                rn: _,
+                offset: _,
+                add,
+            } => *add,
+            Address::PostIndex {
+                rn: _,
+                offset: _,
+                add,
+            } => *add,
+        }
+    }
+}
+
 /// An `Op` encapsulates the specific opcode and argument values required to execute
 /// a given instruction.
 ///
