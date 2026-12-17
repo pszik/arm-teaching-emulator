@@ -20,7 +20,10 @@ impl ArmEmulator {
             Operand::Imm(n) => (n, self.cpu.flags.c),
             Operand::Reg(r) => (self.cpu.get_reg(r, 4), self.cpu.flags.c),
             Operand::RegShift(r, sh) => {
-                let base = self.cpu.get_reg(r, 4);
+                let base = self.cpu.get_reg(r, match sh.shift_size() {
+                    ShiftSize::Reg(_) => 8,
+                    ShiftSize::Imm(_) => 4,
+                });
                 match sh {
                     Shift::lsl(ShiftSize::Imm(size)) => shifter::lsl(base, size, self.cpu.flags.c),
                     Shift::lsl(ShiftSize::Reg(r)) => {
