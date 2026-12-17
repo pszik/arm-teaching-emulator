@@ -325,22 +325,22 @@ impl ArmEmulator {
                     self.cpu.set_reg(r, val);
                 }
                 (BlockOp::stm, BlockMode::fa) => {
-                    let val = self.cpu.get_reg(r, 8);
+                    let val = self.cpu.get_reg(r, 4);
                     addr += 4;
                     self.memory.write_word(addr, val)?;
                 }
                 (BlockOp::stm, BlockMode::ea) => {
-                    let val = self.cpu.get_reg(r, 8);
+                    let val = self.cpu.get_reg(r, 4);
                     self.memory.write_word(addr, val)?;
                     addr += 4;
                 }
                 (BlockOp::stm, BlockMode::fd) => {
-                    let val = self.cpu.get_reg(r, 8);
+                    let val = self.cpu.get_reg(r, 4);
                     addr -= 4;
                     self.memory.write_word(addr, val)?;
                 }
                 (BlockOp::stm, BlockMode::ed) => {
-                    let val = self.cpu.get_reg(r, 8);
+                    let val = self.cpu.get_reg(r, 4);
                     self.memory.write_word(addr, val)?;
                     addr -= 4;
                 }
@@ -356,7 +356,7 @@ impl ArmEmulator {
     fn execute_branch_op(&mut self, target: u32, link: bool) {
         let old_pc = self.cpu.get_reg(Reg::pc, 4);
         if link {
-            self.cpu.set_reg(Reg::lr, old_pc);
+            self.cpu.set_reg(Reg::lr, self.cpu.get_reg(Reg::pc, 0));
         }
         self.cpu
             .set_reg(Reg::pc, old_pc.overflowing_add_signed(target as i32).0);
