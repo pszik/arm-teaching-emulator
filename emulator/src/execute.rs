@@ -93,7 +93,7 @@ impl ArmEmulator {
                 reg_list,
                 write_back,
             } => self.execute_block_op(op, mode, rn, reg_list, write_back)?,
-            Op::Branch { link, target } => self.execute_branch_op(target, link),
+            Op::Branch { link, target } => self.execute_branch_op(target, link)?,
             Op::Swi { value } => return self.execute_swi(value),
         }
 
@@ -359,13 +359,19 @@ impl ArmEmulator {
         Ok(())
     }
 
-    fn execute_branch_op(&mut self, target: u32, link: bool) {
+    fn execute_branch_op(&mut self, target: BranchTarget, link: bool) -> EmuResult<()> {
+        let BranchTarget::Offset(offset) = target else {
+            return Err(EmuError::Internal(String::from(
+                "label target for branch should not reach emulator",
+            )));
+        };
         let old_pc = self.cpu.get_reg(Reg::pc, 4);
         if link {
             self.cpu.set_reg(Reg::lr, self.cpu.get_reg(Reg::pc, 0));
         }
         self.cpu
-            .set_reg(Reg::pc, old_pc.overflowing_add_signed(target as i32).0);
+            .set_reg(Reg::pc, old_pc.overflowing_add_signed(offset).0);
+        Ok(())
     }
 
     fn execute_swi(&mut self, code: u32) -> EmuResult<EmuState> {

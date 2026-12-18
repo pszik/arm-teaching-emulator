@@ -110,6 +110,19 @@ fn replace_label(symbols: &HashMap<String, u32>, addr: u32, instr: Instr) -> Asm
                 },
             }
         }
+        Op::Branch {
+            link,
+            target: BranchTarget::Label(lbl),
+        } => {
+            let Some(label_addr) = symbols.get(&lbl) else {
+                return Err(AsmErr::UndefinedLabel { name: lbl });
+            };
+            let offset = addr as i32 - *label_addr as i32;
+            Op::Branch {
+                link,
+                target: BranchTarget::Offset(offset),
+            }
+        }
         _ => instr.op,
     };
     Ok(Instr { cc: instr.cc, op })
