@@ -18,29 +18,27 @@ pub mod encoder;
 
 use crate::encoder::Encodable;
 use common::{asm_errors::*, *};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 struct LayoutData {
     symbols: HashMap<String, u32>,
-    items: BTreeMap<u32, ParsedItem>,
+    items: BTreeMap<u32, Vec<ParsedItem>>,
 }
 
-fn compute_layout(items: Vec<ParsedItem>, memsize: u32) -> AsmResult<LayoutData> {
-    let mut layout_data = LayoutData {
-        symbols: HashMap::new(),
-        items: BTreeMap::new(),
-    };
+fn compute_layout(parsed_items: Vec<ParsedItem>, memsize: u32) -> AsmResult<LayoutData> {
+    let mut symbols = HashMap::new();
+    let mut items = Vec::new();
 
-    let mut current_address = 0;
+    let mut current_address: u32 = 0;
     let mut overflow: bool;
-    for item in items {
-        layout_data.items.insert(current_address, item.clone());
+    for item in parsed_items {
+        items.push((current_address, item.clone()));
         match item {
             ParsedItem::Label(lbl) => {
-                if layout_data.symbols.contains_key(&lbl) {
+                if symbols.contains_key(&lbl) {
                     return Err(AsmErr::DuplicateLabel { name: lbl });
                 }
-                layout_data.symbols.insert(lbl, current_address);
+                symbols.insert(lbl, current_address);
             }
             ParsedItem::Instr(_) => {
                 (current_address, overflow) = current_address.overflowing_add(4);
@@ -85,24 +83,37 @@ fn compute_layout(items: Vec<ParsedItem>, memsize: u32) -> AsmResult<LayoutData>
         }
     }
 
-    Ok(layout_data)
+    let addrs: HashSet<u32> = HashSet::from_iter(items.iter().map(|(addr, _)| *addr));
+    let mut item_map = BTreeMap::new();
+    for addr in addrs {
+        let addr_items = items
+            .iter()
+            .filter(|(addr1, _)| addr == *addr1)
+            .map(|(_, item)| item.clone())
+            .collect();
+        item_map.insert(addr, addr_items);
+    }
+    Ok(LayoutData {
+        symbols,
+        items: item_map,
+    })
 }
 
-fn replace_label(symbols: &HashMap<String, u32>, addr: u32, instr: Instr) -> AsmResult<Instr> {
-    let op = match instr.op {
+fn replace_label(symbols: &HashMap<String, u32>, addr: u32, instr: &Instr) -> AsmResult<Instr> {
+    let op = match &instr.op {
         Op::Mem {
             op,
             rd,
             addr: Address::Label(lbl),
         } => {
-            let Some(label_addr) = symbols.get(&lbl) else {
-                return Err(AsmErr::UndefinedLabel { name: lbl });
+            let Some(label_addr) = symbols.get(lbl) else {
+                return Err(AsmErr::UndefinedLabel { name: lbl.clone() });
             };
             let offset = (addr as i32 - *label_addr as i32).unsigned_abs();
             let add = *label_addr >= addr;
             Op::Mem {
-                op,
-                rd,
+                op: *op,
+                rd: *rd,
                 addr: Address::Imm {
                     rn: Reg::pc,
                     offset: Operand::Imm(offset),
@@ -114,18 +125,36 @@ fn replace_label(symbols: &HashMap<String, u32>, addr: u32, instr: Instr) -> Asm
             link,
             target: BranchTarget::Label(lbl),
         } => {
-            let Some(label_addr) = symbols.get(&lbl) else {
-                return Err(AsmErr::UndefinedLabel { name: lbl });
+            let Some(label_addr) = symbols.get(lbl) else {
+                return Err(AsmErr::UndefinedLabel { name: lbl.clone() });
             };
             let offset = addr as i32 - *label_addr as i32;
             Op::Branch {
-                link,
+                link: *link,
                 target: BranchTarget::Offset(offset),
             }
         }
-        _ => instr.op,
+        _ => instr.op.clone(),
     };
     Ok(Instr { cc: instr.cc, op })
+}
+
+fn replace_labels(
+    symbols: &HashMap<String, u32>,
+    addr: u32,
+    items: &[ParsedItem],
+) -> AsmResult<Vec<ParsedItem>> {
+    let mut new_items = Vec::new();
+    for item in items {
+        if let ParsedItem::Instr(instr) = item {
+            let replaced_item = replace_label(symbols, addr, instr)?;
+            new_items.push(ParsedItem::Instr(replaced_item));
+        } else {
+            new_items.push(item.clone());
+        }
+    }
+
+    Ok(new_items)
 }
 
 fn produce_code(layout: LayoutData) -> AsmResult<Image> {
@@ -134,13 +163,9 @@ fn produce_code(layout: LayoutData) -> AsmResult<Image> {
         .items
         .clone()
         .into_iter()
-        .map(|(addr, item)| {
-            if let ParsedItem::Instr(instr) = item {
-                let new_instr = replace_label(&layout.symbols, addr, instr)?;
-                Ok((addr, ParsedItem::Instr(new_instr)))
-            } else {
-                Ok((addr, item))
-            }
+        .map(|(addr, items)| {
+            let new_items = replace_labels(&layout.symbols, addr, &items[..])?;
+            Ok((addr, new_items))
         })
         .partition(|x| x.is_ok());
 
@@ -156,25 +181,27 @@ fn produce_code(layout: LayoutData) -> AsmResult<Image> {
     };
 
     for addr_item in new_items {
-        let (addr, item) = addr_item.unwrap();
-        match item {
-            ParsedItem::Instr(instr) => {
-                image.code.insert(addr, instr.encode()?);
-            }
-            ParsedItem::Directive(Directive::Defb(bytes)) => {
-                image.bytes.insert(addr, bytes);
-            }
-            ParsedItem::Directive(Directive::Defw(words)) => {
-                let mut bytes = Vec::new();
-                for word in words {
-                    bytes.extend(word.to_le_bytes());
+        let (addr, items) = addr_item.unwrap();
+        for item in items {
+            match item {
+                ParsedItem::Instr(instr) => {
+                    image.code.insert(addr, instr.encode()?);
                 }
-                image.bytes.insert(addr, bytes);
+                ParsedItem::Directive(Directive::Defb(bytes)) => {
+                    image.bytes.insert(addr, bytes);
+                }
+                ParsedItem::Directive(Directive::Defw(words)) => {
+                    let mut bytes = Vec::new();
+                    for word in words {
+                        bytes.extend(word.to_le_bytes());
+                    }
+                    image.bytes.insert(addr, bytes);
+                }
+                ParsedItem::Directive(Directive::Entry) => {
+                    image.entry = addr;
+                }
+                _ => (),
             }
-            ParsedItem::Directive(Directive::Entry) => {
-                image.entry = addr;
-            }
-            _ => (),
         }
     }
 
