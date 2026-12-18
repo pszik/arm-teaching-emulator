@@ -17,7 +17,7 @@
 pub mod encoder;
 
 use crate::encoder::Encodable;
-use common::{Directive, Image, ParsedItem, asm_errors::*};
+use common::{asm_errors::*, *};
 use std::collections::{BTreeMap, HashMap};
 
 struct LayoutData {
@@ -37,6 +37,9 @@ fn compute_layout(items: Vec<ParsedItem>, memsize: u32) -> AsmResult<LayoutData>
         layout_data.items.insert(current_address, item.clone());
         match item {
             ParsedItem::Label(lbl) => {
+                if layout_data.symbols.contains_key(&lbl) {
+                    return Err(AsmErr::DuplicateLabel { name: lbl });
+                }
                 layout_data.symbols.insert(lbl, current_address);
             }
             ParsedItem::Instr(_) => {
@@ -85,7 +88,53 @@ fn compute_layout(items: Vec<ParsedItem>, memsize: u32) -> AsmResult<LayoutData>
     Ok(layout_data)
 }
 
+fn replace_label(symbols: &HashMap<String, u32>, addr: u32, instr: Instr) -> AsmResult<Instr> {
+    let op = match instr.op {
+        Op::Mem {
+            op,
+            rd,
+            addr: Address::Label(lbl),
+        } => {
+            let Some(label_addr) = symbols.get(&lbl) else {
+                return Err(AsmErr::UndefinedLabel { name: lbl });
+            };
+            let offset = (addr as i32 - *label_addr as i32).abs() as u32;
+            let add = *label_addr >= addr;
+            Op::Mem {
+                op,
+                rd,
+                addr: Address::Imm {
+                    rn: Reg::pc,
+                    offset: Operand::Imm(offset),
+                    add,
+                },
+            }
+        }
+        _ => instr.op,
+    };
+    Ok(Instr { cc: instr.cc, op })
+}
+
 fn produce_code(layout: LayoutData) -> AsmResult<Image> {
+    // replace labels with computed addresses
+    let (new_items, errors): (Vec<_>, Vec<_>) = layout
+        .items
+        .clone()
+        .into_iter()
+        .map(|(addr, item)| {
+            if let ParsedItem::Instr(instr) = item {
+                let new_instr = replace_label(&layout.symbols, addr, instr)?;
+                Ok((addr, ParsedItem::Instr(new_instr)))
+            } else {
+                Ok((addr, item))
+            }
+        })
+        .partition(|x| x.is_ok());
+
+    if !errors.is_empty() {
+        return Err(errors[0].clone().unwrap_err());
+    }
+
     let mut image = Image {
         bytes: BTreeMap::new(),
         code: BTreeMap::new(),
@@ -93,7 +142,8 @@ fn produce_code(layout: LayoutData) -> AsmResult<Image> {
         entry: 0,
     };
 
-    for (addr, item) in layout.items {
+    for addr_item in new_items {
+        let (addr, item) = addr_item.unwrap();
         match item {
             ParsedItem::Instr(instr) => {
                 image.code.insert(addr, instr.encode()?);

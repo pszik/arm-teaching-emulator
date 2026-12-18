@@ -26,6 +26,10 @@ pub enum AsmErr {
     },
     /// A list of errors returned by the parser.
     ParseErrors { errors: Vec<String> },
+    /// Returned when a label is defined twice.
+    DuplicateLabel { name: String },
+    /// Returned if an instruction references a label that hasn't been defined.
+    UndefinedLabel { name: String },
     /// Returned when the encoder encounters an instruction form it can't encode.
     EncodingError(String),
     /// Returned when the assembled program becomes too large for the emulator's memory.
@@ -55,6 +59,8 @@ impl Display for AsmErr {
                 }
                 write!(f, "{} errors", errors.len())
             }
+            AsmErr::DuplicateLabel { name } => write!(f, "label '{name}' was already defined"),
+            AsmErr::UndefinedLabel { name } => write!(f, "label '{name}' has not been defined"),
             AsmErr::EncodingError(err) => write!(f, "{err}"),
             AsmErr::ProgramTooLarge => write!(f, "program is too large to fit in memory"),
         }
