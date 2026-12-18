@@ -18,7 +18,7 @@ pub mod encoder;
 
 use crate::encoder::Encodable;
 use common::{asm_errors::*, *};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 
 struct LayoutData {
     symbols: HashMap<String, u32>,
@@ -123,8 +123,7 @@ fn replace_label(symbols: &HashMap<String, u32>, addr: u32, instr: &Instr) -> As
             let Some(label_addr) = symbols.get(lbl) else {
                 return Err(AsmErr::UndefinedLabel { name: lbl.clone() });
             };
-            let mut offset = addr as i32 - *label_addr as i32;
-            offset = offset.wrapping_sub(8);
+            let offset = (*label_addr).wrapping_sub(addr).wrapping_sub(8) as i32;
             Op::Branch {
                 link: *link,
                 target: BranchTarget::Offset(offset),
