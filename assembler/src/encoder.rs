@@ -11,7 +11,7 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
-use common::{Op::Branch, asm_errors::*, *};
+use common::{asm_errors::*, *};
 
 /// An encodable value has a binary representation in ARM32.
 pub trait Encodable {
@@ -278,7 +278,6 @@ impl Encodable for Op {
                 code = (code << 24) | value;
                 Ok(code)
             }
-            _ => todo!(),
         }
     }
 }
