@@ -11,7 +11,7 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
-use common::{asm_errors::*, *};
+use common::{Op::Branch, asm_errors::*, *};
 
 /// An encodable value has a binary representation in ARM32.
 pub trait Encodable {
@@ -229,6 +229,17 @@ impl Encodable for Op {
                     )));
                 }
                 code = (code << 12) | addr.offset().encode()?;
+                Ok(code)
+            }
+            Op::Branch { link, target } => {
+                let BranchTarget::Offset(offset) = target else {
+                    return Err(AsmErr::EncodingError(String::from("cannot encode labels")));
+                };
+                let shifted_offset = ((*offset >> 2) as u32) & 0xffffff;
+
+                let mut code = 0b101;
+                code = (code << 1) | *link as u32;
+                code = (code << 23) | shifted_offset;
                 Ok(code)
             }
             Op::Block {

@@ -338,9 +338,16 @@ pub enum Op {
         write_back: bool,
     },
     /// Control transfer.
-    Branch { link: bool, target: u32 },
+    Branch { link: bool, target: BranchTarget },
     /// Software interrupt.
     Swi { value: u32 },
+}
+
+/// The target of a branch instruction.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BranchTarget {
+    Label(String),
+    Offset(i32),
 }
 
 /// An image consists of all the binary data required to populate an emulator's memory
