@@ -238,6 +238,15 @@ asm_parser!(pub mem_instr -> Instr {
         })
 });
 
+asm_parser!(pub branch_instr -> Instr {
+    mnemonic_of_shape(Shape::Branch)
+        .then(select!{ AsmToken::Ident(txt) => String::from(txt)})
+        .try_map(|(m, lbl), span| match m.op {
+            Opcode::Branch(link) => Ok(Instr { cc: m.cond, op: Op::Branch { link, target: BranchTarget::Label(lbl) }}),
+            _ => Err(Rich::custom(span, "did not get a branch op"))
+        })
+});
+
 asm_parser!(pub swi_instr -> Instr {
     mnemonic_of_shape(Shape::Swi)
         .then(select! { AsmToken::Number(n) => n })
@@ -254,6 +263,7 @@ asm_parser!(pub instr -> ParsedItem {
                 mul_instr(),
                 mla_instr(),
                 mem_instr(),
+                branch_instr(),
                 swi_instr()
             ))
         )
