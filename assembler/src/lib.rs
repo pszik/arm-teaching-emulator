@@ -123,7 +123,8 @@ fn replace_label(symbols: &HashMap<String, u32>, addr: u32, instr: &Instr) -> As
             let Some(label_addr) = symbols.get(lbl) else {
                 return Err(AsmErr::UndefinedLabel { name: lbl.clone() });
             };
-            let offset = addr as i32 - *label_addr as i32;
+            let mut offset = addr as i32 - *label_addr as i32;
+            offset = offset.wrapping_sub(8);
             Op::Branch {
                 link: *link,
                 target: BranchTarget::Offset(offset),
