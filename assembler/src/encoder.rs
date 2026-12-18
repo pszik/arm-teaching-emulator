@@ -239,7 +239,7 @@ impl Encodable for Op {
 
                 let mut code = 0b101;
                 code = (code << 1) | *link as u32;
-                code = (code << 23) | shifted_offset;
+                code = (code << 24) | shifted_offset;
                 Ok(code)
             }
             Op::Block {
