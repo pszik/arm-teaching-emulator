@@ -109,8 +109,9 @@ fn replace_label(symbols: &HashMap<String, u32>, addr: u32, instr: &Instr) -> As
             let Some(label_addr) = symbols.get(lbl) else {
                 return Err(AsmErr::UndefinedLabel { name: lbl.clone() });
             };
-            let offset = (addr as i32 - *label_addr as i32).unsigned_abs();
-            let add = *label_addr >= addr;
+            let pc = addr.wrapping_add(8);
+            let offset = pc.abs_diff(*label_addr);
+            let add = *label_addr >= pc;
             Op::Mem {
                 op: *op,
                 rd: *rd,
