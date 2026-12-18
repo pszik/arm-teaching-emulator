@@ -382,3 +382,16 @@ pub enum ParsedItem {
     /// A pseudo-instruction (e.g. `cmp r0, #-5`)
     PseudoInstr,
 }
+
+/// The first and last bytes of a range of memory.
+pub type Span = (u32, u32);
+
+/// Wrapper struct to pair a value with a position in memory.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Spanned<T>
+where
+    T: Clone + Eq,
+{
+    pub span: Span,
+    pub inner: T,
+}
