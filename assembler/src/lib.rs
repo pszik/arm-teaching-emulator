@@ -83,15 +83,9 @@ fn compute_layout(parsed_items: Vec<ParsedItem>, memsize: u32) -> AsmResult<Layo
         }
     }
 
-    let addrs: HashSet<u32> = HashSet::from_iter(items.iter().map(|(addr, _)| *addr));
-    let mut item_map = BTreeMap::new();
-    for addr in addrs {
-        let addr_items = items
-            .iter()
-            .filter(|(addr1, _)| addr == *addr1)
-            .map(|(_, item)| item.clone())
-            .collect();
-        item_map.insert(addr, addr_items);
+    let mut item_map: BTreeMap<u32, Vec<ParsedItem>> = BTreeMap::new();
+    for (addr, item) in items {
+        item_map.entry(addr).or_default().push(item);
     }
     Ok(LayoutData {
         symbols,
