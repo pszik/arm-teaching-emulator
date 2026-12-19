@@ -388,7 +388,13 @@ pub enum ParsedItem {
     /// An assembler directive (e.g. `defb`)
     Directive(Directive),
     /// A pseudo-instruction (e.g. `cmp r0, #-5`)
-    PseudoInstr,
+    PseudoInstr(PseudoInstr),
+}
+
+/// Pseudo-instructions that appear in source but are replaced with real instructions by the assembler.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PseudoInstr {
+    LoadConst(CondCode, u32),
 }
 
 /// The first and last bytes of a range of memory.

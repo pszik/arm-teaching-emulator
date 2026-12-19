@@ -18,6 +18,7 @@ mod directives;
 mod lexer;
 mod macros;
 mod mnemonics;
+mod pseudo;
 
 use crate::{directives::*, lexer::*, mnemonics::*};
 use atoms::*;
