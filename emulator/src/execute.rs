@@ -404,9 +404,7 @@ impl ArmEmulator {
                 let n = self.cpu.get_reg(Reg::r0, 0);
                 Ok(EmuState::AwaitingNumOutput(n as i32))
             }
-            _ => Err(EmuError::Internal(format!(
-                "{code} is not a supported software interrupt"
-            ))),
+            _ => Err(EmuError::InvalidSwi { code }),
         }
     }
 }

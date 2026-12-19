@@ -31,12 +31,15 @@ pub enum EmuError {
     UnsupportedInstr { code: u32, reason: String },
     /// Returned when an instruction has a set of parameters that the manual forbids.
     InvalidParams { reason: String },
+    /// Returned when SWI is used with an unrecognised number.
+    InvalidSwi { code: u32 },
     /// An internal emulator error, typically returned from locations that should be unreachable.
     Internal(String),
 }
 
 impl Display for EmuError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "error: ")?;
         match self {
             EmuError::AddrOutOfRange {
                 addr: _,
@@ -59,6 +62,7 @@ impl Display for EmuError {
                 write!(f, "instruction {code:#010x} not supported: {reason}")
             }
             EmuError::InvalidParams { reason } => write!(f, "{reason}"),
+            EmuError::InvalidSwi { code } => write!(f, "{code} is not a valid SWI code"),
             EmuError::Internal(msg) => write!(f, "internal error: {msg}"),
         }
     }

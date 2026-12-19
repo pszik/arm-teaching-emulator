@@ -15,7 +15,7 @@ use std::time::Duration;
 
 use crate::widgets::*;
 use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
-use emulator::{ArmEmulator, EmuState};
+use emulator::{ArmEmulator, EmuState, errors::EmuError};
 use ratatui::{
     DefaultTerminal, Frame,
     layout::{Constraint, Layout},
@@ -193,17 +193,13 @@ impl UnarmedApp {
             KeyCode::Char('r') => {
                 self.emulator.start();
                 if let Err(err) = self.emulator.cycle(100) {
-                    self.state.terminal_buffer.push('\n');
-                    self.state.terminal_buffer.push_str(&err.to_string());
-                    self.emulator.halt();
+                    self.write_error_to_terminal(err);
                 }
             }
             KeyCode::Char('s') => {
                 self.emulator.start();
                 if let Err(err) = self.emulator.step() {
-                    self.state.terminal_buffer.push('\n');
-                    self.state.terminal_buffer.push_str(&err.to_string());
-                    self.emulator.halt();
+                    self.write_error_to_terminal(err);
                 }
             }
             _ => (),
@@ -221,9 +217,7 @@ impl UnarmedApp {
             }
             KeyCode::Char('s') => {
                 if let Err(e) = self.emulator.step() {
-                    self.state.terminal_buffer.push('\n');
-                    self.state.terminal_buffer.push_str(&e.to_string());
-                    self.emulator.halt();
+                    self.write_error_to_terminal(e);
                 }
             }
             _ => (),
@@ -239,8 +233,7 @@ impl UnarmedApp {
             KeyCode::Char('s') => {
                 self.emulator.resume();
                 if let Err(e) = self.emulator.step() {
-                    self.state.terminal_buffer.push('\n');
-                    self.state.terminal_buffer.push_str(&e.to_string());
+                    self.write_error_to_terminal(e);
                 }
             }
             _ => (),
@@ -264,6 +257,13 @@ impl UnarmedApp {
             self.state.terminal_buffer.clear();
         }
         Ok(())
+    }
+
+    fn write_error_to_terminal(&mut self, err: EmuError) {
+        let snapshot = self.emulator.snapshot();
+        let msg = format!("\n{:010x}: {err}", snapshot.registers[15]);
+        self.state.terminal_buffer.push_str(&msg);
+        self.emulator.halt();
     }
 }
 
