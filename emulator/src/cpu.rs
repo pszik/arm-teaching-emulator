@@ -70,3 +70,42 @@ impl Cpu {
         self.registers[r as usize] = self.registers[r as usize].overflowing_sub(value).0;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rstest::*;
+
+    #[fixture]
+    fn cpu() -> Cpu {
+        Cpu::default()
+    }
+
+    #[rstest]
+    fn test_set_reg(mut cpu: Cpu) {
+        cpu.set_reg(Reg::r0, 1010);
+        assert_eq!(cpu.registers[0], 1010);
+    }
+
+    #[rstest]
+    fn test_add_reg(mut cpu: Cpu) {
+        cpu.registers[0] = 10;
+        cpu.add_reg(Reg::r0, 5);
+        assert_eq!(15, cpu.get_reg(Reg::r0, 0));
+    }
+
+    #[rstest]
+    fn test_sub_reg(mut cpu: Cpu) {
+        cpu.registers[3] = 22;
+        cpu.sub_reg(Reg::r3, 9);
+        assert_eq!(13, cpu.get_reg(Reg::r3, 0));
+    }
+
+    #[rstest]
+    fn test_get_reg_r15_offset(mut cpu: Cpu) {
+        cpu.registers[0] = 42;
+        cpu.registers[15] = 42;
+        assert_eq!(42, cpu.get_reg(Reg::r0, 8));
+        assert_eq!(50, cpu.get_reg(Reg::r15, 8));
+    }
+}
