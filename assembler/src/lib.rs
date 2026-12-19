@@ -203,8 +203,56 @@ fn produce_code(layout: LayoutData) -> AsmResult<Image> {
     Ok(image)
 }
 
+/// Assemble the provided assembly program ready for loading into the emulator.
 pub fn assemble_program(program_text: &str, memsize: u32) -> AsmResult<Image> {
     let items = parser::parse_program(program_text)?;
     let layout = compute_layout(items, memsize)?;
     produce_code(layout)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_compute_layout() {
+        let item1 = ParsedItem::Label(String::from("foo"));
+        let item2 = ParsedItem::Instr(Instr {
+            cc: CondCode::al,
+            op: Op::DataAlu {
+                op: DataAluOp::add,
+                s: true,
+                rd: Reg::r0,
+                rn: Reg::r0,
+                op2: Operand::Imm(2),
+            },
+        });
+        let item3 = ParsedItem::Directive(Directive::Defb(vec![2, 4, 8, 16, 32]));
+        let item4 = ParsedItem::Directive(Directive::Align);
+        let item5 = ParsedItem::Instr(Instr {
+            cc: CondCode::al,
+            op: Op::DataCmp {
+                op: DataCmpOp::cmp,
+                rn: Reg::r1,
+                op2: Operand::Reg(Reg::r0),
+            },
+        });
+
+        let parsed_items = vec![
+            item1.clone(),
+            item2.clone(),
+            item3.clone(),
+            item4.clone(),
+            item5.clone(),
+        ];
+        let Ok(LayoutData { symbols, items }) = compute_layout(parsed_items, 64) else {
+            panic!("failed to compute layout data");
+        };
+
+        assert_eq!(symbols["foo"], 0);
+        assert_eq!(items[&0], vec![item1, item2]);
+        assert_eq!(items[&4], vec![item3]);
+        assert_eq!(items[&9], vec![item4]);
+        assert_eq!(items[&12], vec![item5]);
+    }
 }
