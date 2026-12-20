@@ -170,6 +170,22 @@ asm_parser!(address -> Address {
     choice((pre_index, post_index, no_index))
 });
 
+asm_parser!(pub reg_range -> Vec<Reg> {
+    reg().then_ignore(just(AsmToken::Minus)).then(reg())
+        .map(|(start, end)| {
+            (start as u32..=end as u32).map(|idx| Reg::from_bits(idx)).collect()
+        })
+});
+
+asm_parser!(pub block_params -> Vec<Reg> {
+   reg_range().or(reg().map(|r| vec![r]))
+       .separated_by(just(AsmToken::Comma))
+       .at_least(1)
+       .collect()
+       .map(|params: Vec<Vec<Reg>>| params.concat())
+       .delimited_by(just(AsmToken::LBrace), just(AsmToken::RBrace))
+});
+
 asm_parser!(pub alu_instr -> Instr {
     mnemonic_of_shape(Shape::Alu)
         .then(reg())
@@ -247,6 +263,21 @@ asm_parser!(pub branch_instr -> Instr {
         })
 });
 
+asm_parser!(pub block_instr -> Instr {
+    mnemonic_of_shape(Shape::Block)
+        .then(reg())
+        .then(just(AsmToken::Exlamation).or_not())
+        .then_ignore(comma())
+        .then(block_params())
+        .try_map(|(((m, rn), write_back), reg_list), span| {
+            match m.op {
+                Opcode::Block(op, mode) =>
+                    Ok(Instr{ cc: m.cond, op: Op::Block { op, mode, rn, reg_list, write_back: write_back.is_some()}}),
+                _ => Err(Rich::custom(span, "did not get a block transfer op"))
+            }
+        })
+});
+
 asm_parser!(pub swi_instr -> Instr {
     mnemonic_of_shape(Shape::Swi)
         .then(select! { AsmToken::Number(n) => n })
@@ -264,6 +295,7 @@ asm_parser!(pub instr -> ParsedItem {
                 mla_instr(),
                 mem_instr(),
                 branch_instr(),
+                block_instr(),
                 swi_instr()
             ))
         )
@@ -344,6 +376,32 @@ mod tests {
                 op2: Operand::RegShift(Reg::r0, Shift::lsl(ShiftSize::Imm(1))),
             },
         };
+        match result {
+            Err(e) => panic!("{:?}", e),
+            Ok(actual) => assert_eq!(ParsedItem::Instr(expected), actual),
+        }
+    }
+
+    #[test]
+    fn test_block_instr() {
+        let text = "stmfd sp!, {r0-r2, lr}\n";
+        let eoi = (text.len()..text.len()).into();
+
+        let tokens = lexer::lex(text);
+        let input = tokens.as_slice().map(eoi, |tok| (&tok.inner, &tok.span));
+
+        let result = instr().parse(input).into_result();
+        let expected = Instr {
+            cc: CondCode::al,
+            op: Op::Block {
+                op: BlockOp::stm,
+                mode: BlockMode::fd,
+                rn: Reg::r13,
+                reg_list: vec![Reg::r0, Reg::r1, Reg::r2, Reg::r14],
+                write_back: true,
+            },
+        };
+
         match result {
             Err(e) => panic!("{:?}", e),
             Ok(actual) => assert_eq!(ParsedItem::Instr(expected), actual),
