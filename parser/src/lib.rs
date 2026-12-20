@@ -173,7 +173,7 @@ asm_parser!(address -> Address {
 asm_parser!(pub reg_range -> Vec<Reg> {
     reg().then_ignore(just(AsmToken::Minus)).then(reg())
         .map(|(start, end)| {
-            (start as u32..=end as u32).map(|idx| Reg::from_bits(idx)).collect()
+            (start as u32..=end as u32).map(Reg::from_bits).collect()
         })
 });
 
