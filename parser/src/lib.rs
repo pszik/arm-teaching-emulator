@@ -128,6 +128,7 @@ asm_parser!(pub operand -> Operand {
 asm_parser!(address_operand -> (bool, Operand) {
     let no_operand = empty().to((true, Operand::Imm(0)));
     let imm_operand = neg_imm().map(|(sign, n)| (sign, Operand::Imm(n)));
+    let reg_operand = neg_reg().map(|(sign, r)| (sign, Operand::Reg(r)));
     let shift_operand =
         neg_reg().then_ignore(comma()).then(shift()).try_map(|((sign, r), sh), span| {
             if let ShiftSize::Reg(_) = sh.shift_size() {
@@ -137,7 +138,7 @@ asm_parser!(address_operand -> (bool, Operand) {
             }
         });
 
-    choice((shift_operand, imm_operand, no_operand))
+    choice((shift_operand, reg_operand, imm_operand, no_operand))
 });
 
 asm_parser!(address -> Address {
