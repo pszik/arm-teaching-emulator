@@ -93,7 +93,7 @@ impl Encodable for Shift {
 impl Encodable for Operand {
     fn encode(&self) -> AsmResult<u32> {
         match self {
-            Operand::Imm(n) => Ok(*n),
+            Operand::Imm(n, _) => Ok(*n),
             Operand::Reg(r) => r.encode(),
             Operand::RegShift(r, sh) => Ok(r.encode()? | (sh.encode()? << 4)),
         }
@@ -113,7 +113,7 @@ impl Encodable for Op {
                     DataAluOp::eor => 0b0001,
                     DataAluOp::bic => 0b1110,
                 };
-                let mut code = if let Operand::Imm(_) = op2 { 1 } else { 0 };
+                let mut code = if let Operand::Imm(_, _) = op2 { 1 } else { 0 };
                 code = (code << 4) | opcode;
                 code = (code << 1) | *s as u32;
                 code = (code << 4) | rn.encode()?;
@@ -126,7 +126,7 @@ impl Encodable for Op {
                     DataMovOp::mov => 0b1101,
                     DataMovOp::mvn => 0b1111,
                 };
-                let mut code = if let Operand::Imm(_) = op2 { 1 } else { 0 };
+                let mut code = if let Operand::Imm(_, _) = op2 { 1 } else { 0 };
                 code = (code << 4) | opcode;
                 code = (code << 1) | *s as u32;
                 code <<= 4;
@@ -142,7 +142,7 @@ impl Encodable for Op {
                     DataCmpOp::teq => 0b1001,
                 };
 
-                let mut code = if let Operand::Imm(_) = op2 { 1 } else { 0 };
+                let mut code = if let Operand::Imm(_, _) = op2 { 1 } else { 0 };
                 code = (code << 4) | opcode;
                 code = (code << 1) | 1;
                 code = (code << 4) | rn.encode()?;
@@ -176,7 +176,7 @@ impl Encodable for Op {
                     MemOp::strb => (0, 1),
                 };
 
-                let i = if let Operand::Imm(_) = addr.offset() {
+                let i = if let Operand::Imm(_, _) = addr.offset() {
                     0
                 } else {
                     1
@@ -221,7 +221,7 @@ impl Encodable for Op {
                 code = (code << 4) | rd.encode()?;
 
                 // immediate memory offsets limited to 12 bits
-                if let Operand::Imm(n) = addr.offset()
+                if let Operand::Imm(n, _) = addr.offset()
                     && *n >= 4096
                 {
                     return Err(AsmErr::EncodingError(String::from(

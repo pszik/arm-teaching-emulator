@@ -167,7 +167,8 @@ pub struct Instr {
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum Operand {
-    Imm(u32),
+    /// Immediate operands need to remember if the rotate right carried
+    Imm(u32, bool),
     Reg(Reg),
     RegShift(Reg, Shift),
 }
