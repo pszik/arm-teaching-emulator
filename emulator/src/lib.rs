@@ -126,7 +126,7 @@ impl ArmEmulator {
     /// to the previously set entry point.
     pub fn reset(&mut self) {
         self.cpu.registers.fill(0);
-        self.cpu.registers[13] = self.memory.memsize() - 1;
+        self.cpu.registers[13] = (self.memory.memsize() - 1) & !3; // ensures SP begins at a word boundary
         self.cpu.flags.n = false;
         self.cpu.flags.z = false;
         self.cpu.flags.c = false;
