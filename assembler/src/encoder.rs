@@ -93,7 +93,22 @@ impl Encodable for Shift {
 impl Encodable for Operand {
     fn encode(&self) -> AsmResult<u32> {
         match self {
-            Operand::Imm(n, _) => Ok(*n),
+            Operand::Imm(n, _) => {
+                if *n <= 0xfff {
+                    return Ok(*n);
+                }
+
+                for rot in 1..=15 {
+                    let n1 = n.rotate_left(rot * 2);
+                    if n1 <= 0xfff {
+                        return Ok(n1 | (rot << 12));
+                    }
+                }
+
+                Err(AsmErr::EncodingError(format!(
+                    "immediate value {n} cannot be encoded"
+                )))
+            }
             Operand::Reg(r) => r.encode(),
             Operand::RegShift(r, sh) => Ok(r.encode()? | (sh.encode()? << 4)),
         }
