@@ -352,7 +352,7 @@ pub enum BranchTarget {
 
 /// An image consists of all the binary data required to populate an emulator's memory
 /// before running a program.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Image {
     /// Data to be copied into memory.
     ///
