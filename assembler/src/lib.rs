@@ -15,6 +15,7 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 pub mod encoder;
+mod encoder_tests;
 
 use crate::encoder::Encodable;
 use common::{asm_errors::*, *};
