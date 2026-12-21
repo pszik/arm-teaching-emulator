@@ -112,7 +112,7 @@ fn replace_label(symbols: &HashMap<String, u32>, addr: u32, instr: &Instr) -> As
                 rd: *rd,
                 addr: Address::Imm {
                     rn: Reg::pc,
-                    offset: Operand::Imm(offset),
+                    offset: Operand::Imm(offset, false),
                     add,
                 },
             }
@@ -225,7 +225,7 @@ mod tests {
                 s: true,
                 rd: Reg::r0,
                 rn: Reg::r0,
-                op2: Operand::Imm(2),
+                op2: Operand::Imm(2, false),
             },
         });
         let item3 = ParsedItem::Directive(Directive::Defb(vec![2, 4, 8, 16, 32]));

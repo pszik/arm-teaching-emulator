@@ -121,13 +121,13 @@ asm_parser!(pub operand -> Operand {
     choice((
         reg().then_ignore(comma()).then(shift()).map(|(r, s)| Operand::RegShift(r, s)),
         reg().map(Operand::Reg),
-        imm().map(Operand::Imm),
+        imm().map(|n| Operand::Imm(n, false)),
     ))
 });
 
 asm_parser!(address_operand -> (bool, Operand) {
-    let no_operand = empty().to((true, Operand::Imm(0)));
-    let imm_operand = neg_imm().map(|(sign, n)| (sign, Operand::Imm(n)));
+    let no_operand = empty().to((true, Operand::Imm(0, false)));
+    let imm_operand = neg_imm().map(|(sign, n)| (sign, Operand::Imm(n, false)));
     let reg_operand = neg_reg().map(|(sign, r)| (sign, Operand::Reg(r)));
     let shift_operand =
         neg_reg().then_ignore(comma()).then(shift()).try_map(|((sign, r), sh), span| {
@@ -148,7 +148,7 @@ asm_parser!(address -> Address {
         .then(comma().ignore_then(address_operand()).or_not())
         .then_ignore(just(AsmToken::RBracket))
         .map(|(rn, offset)| match offset {
-            None => Address::Imm{ rn, offset: Operand::Imm(0), add: true },
+            None => Address::Imm{ rn, offset: Operand::Imm(0, false), add: true },
             Some((add, offset)) => Address::Imm { rn, offset, add}
         });
 
@@ -350,7 +350,7 @@ mod tests {
                 s: false,
                 rd: Reg::r0,
                 rn: Reg::r1,
-                op2: Operand::Imm(5),
+                op2: Operand::Imm(5, false),
             },
         };
         match result {
