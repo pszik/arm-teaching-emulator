@@ -227,7 +227,7 @@ asm_parser!(pub label_decl -> ParsedItem {
 });
 
 asm_parser!(pub pseudo_instr -> ParsedItem {
-    choice((nop(), load_const()))
+    choice((nop(), load_const(), load_label()))
         .then_ignore(just(AsmToken::Newline))
         .then_ignore(newlines())
         .map(ParsedItem::PseudoInstr)

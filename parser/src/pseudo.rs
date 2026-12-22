@@ -29,6 +29,18 @@ asm_parser!(pub load_const -> PseudoInstr {
         })
 });
 
+asm_parser!(pub load_label -> PseudoInstr {
+    mnemonic_of_shape(Shape::Mem)
+        .then(reg())
+        .then_ignore(comma())
+        .then_ignore(just(AsmToken::Equals))
+        .then(select!{ AsmToken::Ident(lbl) => String::from(lbl)})
+        .try_map(|((m, rd), label), span| match m.op {
+            Opcode::Mem(MemOp::ldr) => Ok(PseudoInstr::LoadLabel{cc: m.cond, rd, label}),
+            _ => Err(Rich::custom(span, "=label can only be used with LDR"))
+        })
+});
+
 asm_parser!(pub nop -> PseudoInstr {
     just(AsmToken::Ident("nop")).to(PseudoInstr::Nop)
 });

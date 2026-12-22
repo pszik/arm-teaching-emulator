@@ -395,7 +395,16 @@ pub enum ParsedItem {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PseudoInstr {
     Nop,
-    LoadConst { cc: CondCode, rd: Reg, value: u32 },
+    LoadConst {
+        cc: CondCode,
+        rd: Reg,
+        value: u32,
+    },
+    LoadLabel {
+        cc: CondCode,
+        rd: Reg,
+        label: String,
+    },
 }
 
 /// The first and last bytes of a range of memory.
