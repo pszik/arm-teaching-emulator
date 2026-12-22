@@ -429,3 +429,6 @@ pub struct Image {
     /// Program entry point.
     pub entry: u32,
 }
+
+/// A mapping from byte index in the program to a line of the source text.
+type ByteLineMap = BTreeMap<u32, u32>;
