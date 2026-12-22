@@ -46,7 +46,7 @@ fn get_line(pos: usize, index: &LineIndex) -> (usize, i32) {
 }
 
 /// Attempt to parse the provided input as an entire assembly program.
-pub fn parse_program(program_text: &str) -> AsmResult<Vec<ParsedItem>> {
+pub fn parse_program(program_text: &str) -> SpannedAsmResult<Vec<common::Spanned<ParsedItem>>> {
     // maps char number to line number
     let mut line_starts = BTreeMap::new();
     let mut current_line = 1;
@@ -62,7 +62,7 @@ pub fn parse_program(program_text: &str) -> AsmResult<Vec<ParsedItem>> {
     let tokens = lexer::lex(program_text);
     let input = tokens.as_slice().map(eoi, |tok| (&tok.inner, &tok.span));
 
-    assembly_file().parse(input).into_result().map_err(|es| {
+    let asm = assembly_file().parse(input).into_result().map_err(|es| {
         let errors = es
             .into_iter()
             .map(|e| {
@@ -74,8 +74,19 @@ pub fn parse_program(program_text: &str) -> AsmResult<Vec<ParsedItem>> {
                 )
             })
             .collect::<Vec<_>>();
-        AsmErr::ParseErrors { errors }
-    })
+        common::Spanned {
+            span: (0, 0),
+            inner: AsmErr::ParseErrors { errors },
+        }
+    })?;
+
+    Ok(asm
+        .into_iter()
+        .map(|it| common::Spanned {
+            span: (it.span.start() as u32, it.span.end() as u32),
+            inner: it.inner,
+        })
+        .collect())
 }
 
 asm_parser!(block_params -> Vec<Reg> {
@@ -185,7 +196,7 @@ asm_parser!(swi_instr -> Instr {
         .map(|(m, n)| Instr { cc: m.cond, op: Op::Swi { value: n }})
 });
 
-asm_parser!(pub instr -> ParsedItem {
+asm_parser!(pub instr -> chumsky::prelude::Spanned<ParsedItem> {
     mnemonic().rewind()
         .ignore_then(
             choice((
@@ -202,26 +213,31 @@ asm_parser!(pub instr -> ParsedItem {
         )
         .then_ignore(just(AsmToken::Newline).repeated().at_least(1))
         .map(ParsedItem::Instr)
+        .spanned()
 });
 
 asm_parser!(newlines -> () {
     just(AsmToken::Newline).repeated().ignored()
 });
 
-asm_parser!(pub directive -> ParsedItem {
-    choice((defb(), defw(), defs(), align(), entry(), origin())).then_ignore(newlines()).map(ParsedItem::Directive)
+asm_parser!(pub directive -> chumsky::prelude::Spanned<ParsedItem> {
+    choice((defb(), defw(), defs(), align(), entry(), origin()))
+        .then_ignore(just(AsmToken::Newline))
+        .then_ignore(newlines())
+        .map(ParsedItem::Directive).spanned()
 });
 
-asm_parser!(pub label_decl -> ParsedItem {
+asm_parser!(pub label_decl -> chumsky::prelude::Spanned<ParsedItem> {
     select! { AsmToken::Ident(lbl) => lbl }
         .from_str()
         .unwrapped()
         .then_ignore(just(AsmToken::Colon))
         .then_ignore(newlines())
         .map(ParsedItem::Label)
+        .spanned()
 });
 
-asm_parser!(pub assembly_file -> Vec<ParsedItem> {
+asm_parser!(pub assembly_file -> Vec<chumsky::prelude::Spanned<ParsedItem>> {
     let file_elem = choice((directive(), instr(), label_decl()));
     newlines()
         .ignore_then(file_elem.repeated().at_least(1).collect::<Vec<_>>())
@@ -255,7 +271,7 @@ mod tests {
         };
         match result {
             Err(e) => panic!("{:?}", e),
-            Ok(actual) => assert_eq!(ParsedItem::Instr(expected), actual),
+            Ok(actual) => assert_eq!(ParsedItem::Instr(expected), *actual),
         }
     }
 
@@ -279,7 +295,7 @@ mod tests {
         };
         match result {
             Err(e) => panic!("{:?}", e),
-            Ok(actual) => assert_eq!(ParsedItem::Instr(expected), actual),
+            Ok(actual) => assert_eq!(ParsedItem::Instr(expected), *actual),
         }
     }
 
@@ -305,7 +321,7 @@ mod tests {
 
         match result {
             Err(e) => panic!("{:?}", e),
-            Ok(actual) => assert_eq!(ParsedItem::Instr(expected), actual),
+            Ok(actual) => assert_eq!(ParsedItem::Instr(expected), *actual),
         }
     }
 }
