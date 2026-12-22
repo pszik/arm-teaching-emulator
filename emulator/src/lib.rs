@@ -52,6 +52,7 @@ pub struct Snapshot<'a> {
     pub flags: &'a Flags,
     pub memory: &'a Memory,
     pub state: &'a EmuState,
+    pub program_text: &'a Vec<String>,
 }
 
 /// The emulator coordinates the actions of the different components.
@@ -60,6 +61,7 @@ pub struct ArmEmulator {
     memory: Memory,
     state: EmuState,
     entry_point: u32,
+    program_text: Vec<String>,
 }
 
 impl Default for ArmEmulator {
@@ -70,6 +72,7 @@ impl Default for ArmEmulator {
             memory: Memory::default(),
             state: EmuState::Halted,
             entry_point: 0,
+            program_text: Vec::new(),
         }
     }
 }
@@ -84,6 +87,7 @@ impl ArmEmulator {
             memory: Memory::new(memsize),
             state: EmuState::Halted,
             entry_point: 0,
+            program_text: Vec::new(),
         }
     }
 
@@ -99,11 +103,12 @@ impl ArmEmulator {
             flags: &self.cpu.flags,
             memory: &self.memory,
             state: &self.state,
+            program_text: &self.program_text,
         }
     }
 
     /// Load the provided image into memory, ready to run.
-    pub fn load(&mut self, img: Image) -> EmuResult<()> {
+    pub fn load(&mut self, img: Image, program_text: &str) -> EmuResult<()> {
         self.entry_point = img.entry;
         self.reset();
         self.memory.reset();
@@ -118,6 +123,8 @@ impl ArmEmulator {
         for (addr, word) in img.code {
             self.memory.write_word(addr, word)?;
         }
+
+        self.program_text = program_text.lines().map(String::from).collect();
 
         Ok(())
     }

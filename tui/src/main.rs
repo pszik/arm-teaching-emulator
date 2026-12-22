@@ -121,7 +121,7 @@ fn main() -> std::io::Result<()> {
     }
 
     let mut emulator = ArmEmulator::new(memsize);
-    if let Err(e) = emulator.load(image) {
+    if let Err(e) = emulator.load(image, &program_text) {
         println!("{e}");
         exit(1);
     }

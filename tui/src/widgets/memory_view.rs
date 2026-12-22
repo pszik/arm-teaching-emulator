@@ -95,7 +95,7 @@ impl<'a> Widget for &MemoryView<'a> {
             });
         let table = Table::default()
             .header(
-                Row::new(vec!["Addr", "Bytes", "ASCII"])
+                Row::new(vec!["Address", "Hex", "ASCII"])
                     .style(Style::new().bold())
                     .bottom_margin(1),
             )
