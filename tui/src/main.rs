@@ -106,10 +106,12 @@ fn main() -> std::io::Result<()> {
     let program_text = std::fs::read_to_string(args.asm_file)?;
     let image = match assembler::assemble_program(&program_text, memsize) {
         Ok(image) => image,
-        Err(e) => {
+        Err(es) => {
             println!("There were assembly errors:");
             println!();
-            println!("{e}");
+            es.iter().for_each(|e| {
+                println!("{e}");
+            });
             exit(1);
         }
     };

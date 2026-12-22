@@ -29,7 +29,7 @@ struct LayoutData {
 fn compute_layout(
     parsed_items: Vec<Spanned<ParsedItem>>,
     memsize: u32,
-) -> SpannedAsmResult<LayoutData> {
+) -> Result<LayoutData, AsmErrors> {
     let mut symbols = HashMap::new();
     let mut items = Vec::new();
 
@@ -40,67 +40,67 @@ fn compute_layout(
         match item.inner {
             ParsedItem::Label(lbl) => {
                 if symbols.contains_key(&lbl) {
-                    return Err(Spanned {
+                    return Err(vec![Spanned {
                         span: item.span,
                         inner: AsmErr::DuplicateLabel { name: lbl },
-                    });
+                    }]);
                 }
                 symbols.insert(lbl, current_address);
             }
             ParsedItem::Instr(_) => {
                 (current_address, overflow) = current_address.overflowing_add(4);
                 if overflow || current_address > memsize {
-                    return Err(Spanned {
+                    return Err(vec![Spanned {
                         span: (0, 0),
                         inner: AsmErr::ProgramTooLarge,
-                    });
+                    }]);
                 }
             }
             ParsedItem::Directive(Directive::Defb(bytes)) => {
                 (current_address, overflow) = current_address.overflowing_add(bytes.len() as u32);
                 if overflow || current_address > memsize {
-                    return Err(Spanned {
+                    return Err(vec![Spanned {
                         span: (0, 0),
                         inner: AsmErr::ProgramTooLarge,
-                    });
+                    }]);
                 }
             }
             ParsedItem::Directive(Directive::Defw(words)) => {
                 (current_address, overflow) =
                     current_address.overflowing_add((words.len() * 4) as u32);
                 if overflow || current_address > memsize {
-                    return Err(Spanned {
+                    return Err(vec![Spanned {
                         span: (0, 0),
                         inner: AsmErr::ProgramTooLarge,
-                    });
+                    }]);
                 }
             }
             ParsedItem::Directive(Directive::Defs(n)) => {
                 (current_address, overflow) = current_address.overflowing_add(n);
                 if overflow || current_address > memsize {
-                    return Err(Spanned {
+                    return Err(vec![Spanned {
                         span: (0, 0),
                         inner: AsmErr::ProgramTooLarge,
-                    });
+                    }]);
                 }
             }
             ParsedItem::Directive(Directive::Origin(addr)) => {
                 current_address = addr;
                 if current_address > memsize {
-                    return Err(Spanned {
+                    return Err(vec![Spanned {
                         span: (0, 0),
                         inner: AsmErr::ProgramTooLarge,
-                    });
+                    }]);
                 }
             }
             ParsedItem::Directive(Directive::Align) => {
                 while !current_address.is_multiple_of(4) {
                     (current_address, overflow) = current_address.overflowing_add(1);
                     if overflow || current_address > memsize {
-                        return Err(Spanned {
+                        return Err(vec![Spanned {
                             span: (0, 0),
                             inner: AsmErr::ProgramTooLarge,
-                        });
+                        }]);
                     }
                 }
             }
@@ -249,10 +249,10 @@ fn produce_code(layout: LayoutData) -> SpannedAsmResult<Image> {
 }
 
 /// Assemble the provided assembly program ready for loading into the emulator.
-pub fn assemble_program(program_text: &str, memsize: u32) -> SpannedAsmResult<Image> {
+pub fn assemble_program(program_text: &str, memsize: u32) -> Result<Image, AsmErrors> {
     let items = parser::parse_program(program_text)?;
     let layout = compute_layout(items, memsize)?;
-    produce_code(layout)
+    produce_code(layout).map_err(|e| vec![e])
 }
 
 #[cfg(test)]

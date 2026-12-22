@@ -431,4 +431,33 @@ pub struct Image {
 }
 
 /// A mapping from byte index in the program to a line of the source text.
-type ByteLineMap = BTreeMap<u32, u32>;
+pub struct LineIndex {
+    starts: Vec<u32>,
+}
+
+impl LineIndex {
+    /// Construct a new line index for the given source text.
+    pub fn new(text: &str) -> LineIndex {
+        let mut starts = vec![0];
+        for (i, c) in text.char_indices() {
+            if c == '\n' {
+                starts.push(i as u32);
+            }
+        }
+        LineIndex { starts }
+    }
+
+    /// Obtain the line and column number corresponding to the given character index.
+    pub fn line_col(&self, pos: u32) -> (u32, u32) {
+        let mut line_pos: u32 = 0;
+        let mut start_pos: u32 = 0;
+        for (line, start) in self.starts.iter().enumerate() {
+            if pos <= *start {
+                break;
+            }
+            line_pos = line as u32;
+            start_pos = *start;
+        }
+        (line_pos, pos - start_pos)
+    }
+}
