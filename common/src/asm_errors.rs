@@ -11,10 +11,14 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
+use crate::Spanned;
 use std::{error::Error, fmt::Display};
 
 /// A [std::result::Result] with [AsmErr] as the error type.
 pub type AsmResult<T> = Result<T, AsmErr>;
+
+/// A [std::result::Result] with [AsmErr] as the error type, carrying its location with it.
+pub type SpannedAsmResult<T> = Result<T, Spanned<AsmErr>>;
 
 /// Categories of error that can be raised by the assembler.
 #[derive(Debug, Clone, PartialEq, Eq)]

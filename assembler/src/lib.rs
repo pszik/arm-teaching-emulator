@@ -23,10 +23,13 @@ use std::collections::{BTreeMap, HashMap};
 
 struct LayoutData {
     symbols: HashMap<String, u32>,
-    items: BTreeMap<u32, Vec<ParsedItem>>,
+    items: BTreeMap<u32, Vec<Spanned<ParsedItem>>>,
 }
 
-fn compute_layout(parsed_items: Vec<ParsedItem>, memsize: u32) -> AsmResult<LayoutData> {
+fn compute_layout(
+    parsed_items: Vec<Spanned<ParsedItem>>,
+    memsize: u32,
+) -> SpannedAsmResult<LayoutData> {
     let mut symbols = HashMap::new();
     let mut items = Vec::new();
 
@@ -34,49 +37,70 @@ fn compute_layout(parsed_items: Vec<ParsedItem>, memsize: u32) -> AsmResult<Layo
     let mut overflow: bool;
     for item in parsed_items {
         items.push((current_address, item.clone()));
-        match item {
+        match item.inner {
             ParsedItem::Label(lbl) => {
                 if symbols.contains_key(&lbl) {
-                    return Err(AsmErr::DuplicateLabel { name: lbl });
+                    return Err(Spanned {
+                        span: item.span,
+                        inner: AsmErr::DuplicateLabel { name: lbl },
+                    });
                 }
                 symbols.insert(lbl, current_address);
             }
             ParsedItem::Instr(_) => {
                 (current_address, overflow) = current_address.overflowing_add(4);
                 if overflow || current_address > memsize {
-                    return Err(AsmErr::ProgramTooLarge);
+                    return Err(Spanned {
+                        span: (0, 0),
+                        inner: AsmErr::ProgramTooLarge,
+                    });
                 }
             }
             ParsedItem::Directive(Directive::Defb(bytes)) => {
                 (current_address, overflow) = current_address.overflowing_add(bytes.len() as u32);
                 if overflow || current_address > memsize {
-                    return Err(AsmErr::ProgramTooLarge);
+                    return Err(Spanned {
+                        span: (0, 0),
+                        inner: AsmErr::ProgramTooLarge,
+                    });
                 }
             }
             ParsedItem::Directive(Directive::Defw(words)) => {
                 (current_address, overflow) =
                     current_address.overflowing_add((words.len() * 4) as u32);
                 if overflow || current_address > memsize {
-                    return Err(AsmErr::ProgramTooLarge);
+                    return Err(Spanned {
+                        span: (0, 0),
+                        inner: AsmErr::ProgramTooLarge,
+                    });
                 }
             }
             ParsedItem::Directive(Directive::Defs(n)) => {
                 (current_address, overflow) = current_address.overflowing_add(n);
                 if overflow || current_address > memsize {
-                    return Err(AsmErr::ProgramTooLarge);
+                    return Err(Spanned {
+                        span: (0, 0),
+                        inner: AsmErr::ProgramTooLarge,
+                    });
                 }
             }
             ParsedItem::Directive(Directive::Origin(addr)) => {
                 current_address = addr;
                 if current_address > memsize {
-                    return Err(AsmErr::ProgramTooLarge);
+                    return Err(Spanned {
+                        span: (0, 0),
+                        inner: AsmErr::ProgramTooLarge,
+                    });
                 }
             }
             ParsedItem::Directive(Directive::Align) => {
                 while !current_address.is_multiple_of(4) {
                     (current_address, overflow) = current_address.overflowing_add(1);
                     if overflow || current_address > memsize {
-                        return Err(AsmErr::ProgramTooLarge);
+                        return Err(Spanned {
+                            span: (0, 0),
+                            inner: AsmErr::ProgramTooLarge,
+                        });
                     }
                 }
             }
@@ -84,7 +108,7 @@ fn compute_layout(parsed_items: Vec<ParsedItem>, memsize: u32) -> AsmResult<Layo
         }
     }
 
-    let mut item_map: BTreeMap<u32, Vec<ParsedItem>> = BTreeMap::new();
+    let mut item_map: BTreeMap<u32, Vec<Spanned<ParsedItem>>> = BTreeMap::new();
     for (addr, item) in items {
         item_map.entry(addr).or_default().push(item);
     }
@@ -94,7 +118,12 @@ fn compute_layout(parsed_items: Vec<ParsedItem>, memsize: u32) -> AsmResult<Layo
     })
 }
 
-fn replace_label(symbols: &HashMap<String, u32>, addr: u32, instr: &Instr) -> AsmResult<Instr> {
+fn replace_label(
+    symbols: &HashMap<String, u32>,
+    addr: u32,
+    instr: &Instr,
+    span: Span,
+) -> SpannedAsmResult<Instr> {
     let op = match &instr.op {
         Op::Mem {
             op,
@@ -102,7 +131,10 @@ fn replace_label(symbols: &HashMap<String, u32>, addr: u32, instr: &Instr) -> As
             addr: Address::Label(lbl),
         } => {
             let Some(label_addr) = symbols.get(lbl) else {
-                return Err(AsmErr::UndefinedLabel { name: lbl.clone() });
+                return Err(Spanned {
+                    span,
+                    inner: AsmErr::UndefinedLabel { name: lbl.clone() },
+                });
             };
             let pc = addr.wrapping_add(8);
             let offset = pc.abs_diff(*label_addr);
@@ -122,7 +154,10 @@ fn replace_label(symbols: &HashMap<String, u32>, addr: u32, instr: &Instr) -> As
             target: BranchTarget::Label(lbl),
         } => {
             let Some(label_addr) = symbols.get(lbl) else {
-                return Err(AsmErr::UndefinedLabel { name: lbl.clone() });
+                return Err(Spanned {
+                    span,
+                    inner: AsmErr::UndefinedLabel { name: lbl.clone() },
+                });
             };
             let offset = (*label_addr).wrapping_sub(addr).wrapping_sub(8) as i32;
             Op::Branch {
@@ -138,13 +173,16 @@ fn replace_label(symbols: &HashMap<String, u32>, addr: u32, instr: &Instr) -> As
 fn replace_labels(
     symbols: &HashMap<String, u32>,
     addr: u32,
-    items: &[ParsedItem],
-) -> AsmResult<Vec<ParsedItem>> {
+    items: &[Spanned<ParsedItem>],
+) -> SpannedAsmResult<Vec<Spanned<ParsedItem>>> {
     let mut new_items = Vec::new();
     for item in items {
-        if let ParsedItem::Instr(instr) = item {
-            let replaced_item = replace_label(symbols, addr, instr)?;
-            new_items.push(ParsedItem::Instr(replaced_item));
+        if let ParsedItem::Instr(instr) = &item.inner {
+            let replaced_item = replace_label(symbols, addr, instr, item.span)?;
+            new_items.push(Spanned {
+                span: item.span,
+                inner: ParsedItem::Instr(replaced_item),
+            });
         } else {
             new_items.push(item.clone());
         }
@@ -153,7 +191,7 @@ fn replace_labels(
     Ok(new_items)
 }
 
-fn produce_code(layout: LayoutData) -> AsmResult<Image> {
+fn produce_code(layout: LayoutData) -> SpannedAsmResult<Image> {
     // replace labels with computed addresses
     let (new_items, errors): (Vec<_>, Vec<_>) = layout
         .items
@@ -179,9 +217,15 @@ fn produce_code(layout: LayoutData) -> AsmResult<Image> {
     for addr_item in new_items {
         let (addr, items) = addr_item.unwrap();
         for item in items {
-            match item {
+            match item.inner {
                 ParsedItem::Instr(instr) => {
-                    image.code.insert(addr, instr.encode()?);
+                    image.code.insert(
+                        addr,
+                        instr.encode().map_err(|e| Spanned {
+                            span: item.span,
+                            inner: e,
+                        })?,
+                    );
                 }
                 ParsedItem::Directive(Directive::Defb(bytes)) => {
                     image.bytes.insert(addr, bytes);
@@ -205,7 +249,7 @@ fn produce_code(layout: LayoutData) -> AsmResult<Image> {
 }
 
 /// Assemble the provided assembly program ready for loading into the emulator.
-pub fn assemble_program(program_text: &str, memsize: u32) -> AsmResult<Image> {
+pub fn assemble_program(program_text: &str, memsize: u32) -> SpannedAsmResult<Image> {
     let items = parser::parse_program(program_text)?;
     let layout = compute_layout(items, memsize)?;
     produce_code(layout)
@@ -217,7 +261,7 @@ mod tests {
 
     #[test]
     fn test_compute_layout() {
-        let item1 = ParsedItem::Label(String::from("foo"));
+        let item1 = ParsedItem::Label(String::from("foo")).with_span((0, 1));
         let item2 = ParsedItem::Instr(Instr {
             cc: CondCode::al,
             op: Op::DataAlu {
@@ -227,9 +271,10 @@ mod tests {
                 rn: Reg::r0,
                 op2: Operand::Imm(2, false),
             },
-        });
-        let item3 = ParsedItem::Directive(Directive::Defb(vec![2, 4, 8, 16, 32]));
-        let item4 = ParsedItem::Directive(Directive::Align);
+        })
+        .with_span((1, 2));
+        let item3 = ParsedItem::Directive(Directive::Defb(vec![2, 4, 8, 16, 32])).with_span((2, 3));
+        let item4 = ParsedItem::Directive(Directive::Align).with_span((3, 4));
         let item5 = ParsedItem::Instr(Instr {
             cc: CondCode::al,
             op: Op::DataCmp {
@@ -237,7 +282,8 @@ mod tests {
                 rn: Reg::r1,
                 op2: Operand::Reg(Reg::r0),
             },
-        });
+        })
+        .with_span((4, 5));
 
         let parsed_items = vec![
             item1.clone(),

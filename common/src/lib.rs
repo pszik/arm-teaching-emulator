@@ -16,7 +16,11 @@
 
 pub mod asm_errors;
 
-use std::collections::{BTreeMap, HashMap};
+use std::{
+    collections::{BTreeMap, HashMap},
+    fmt::Display,
+    ops::Deref,
+};
 
 /// Represents an ARM32 register.
 #[allow(non_camel_case_types)]
@@ -351,23 +355,6 @@ pub enum BranchTarget {
     Offset(i32),
 }
 
-/// An image consists of all the binary data required to populate an emulator's memory
-/// before running a program.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Image {
-    /// Data to be copied into memory.
-    ///
-    /// Individual elements map an address to the bytes that should be stored at
-    /// that address.
-    pub bytes: BTreeMap<u32, Vec<u8>>,
-    /// Instructions mapped to their locations in memory.
-    pub code: BTreeMap<u32, u32>,
-    /// Mapping of named memory locations.
-    pub symbols: HashMap<String, u32>,
-    /// Program entry point.
-    pub entry: u32,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Directive {
     Defb(Vec<u8>),
@@ -402,4 +389,43 @@ where
 {
     pub span: Span,
     pub inner: T,
+}
+
+impl<T: Display + Clone + Eq> Display for Spanned<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}..{}: {}", self.span.0, self.span.1, self.inner)
+    }
+}
+
+impl ParsedItem {
+    pub fn with_span(&self, span: Span) -> Spanned<ParsedItem> {
+        Spanned {
+            span,
+            inner: self.clone(),
+        }
+    }
+}
+
+impl<T: Clone + Eq> Deref for Spanned<T> {
+    type Target = T;
+    fn deref(&self) -> &Self::Target {
+        &self.inner
+    }
+}
+
+/// An image consists of all the binary data required to populate an emulator's memory
+/// before running a program.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Image {
+    /// Data to be copied into memory.
+    ///
+    /// Individual elements map an address to the bytes that should be stored at
+    /// that address.
+    pub bytes: BTreeMap<u32, Vec<u8>>,
+    /// Instructions mapped to their locations in memory.
+    pub code: BTreeMap<u32, u32>,
+    /// Mapping of named memory locations.
+    pub symbols: HashMap<String, u32>,
+    /// Program entry point.
+    pub entry: u32,
 }

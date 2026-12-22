@@ -174,19 +174,23 @@ fn decompose_all(word: &str) -> Vec<Mnemonic> {
 }
 
 /// Attempts to decompose a string into an instruction mnemonic with s-flag and condition code.
-pub fn decompose(word: &str) -> AsmResult<Mnemonic> {
+pub fn decompose(word: &str, span: Span) -> SpannedAsmResult<Mnemonic> {
     decompose_all(word)
         .first()
         .copied()
-        .ok_or_else(|| AsmErr::UnknownMnemonic {
-            mnemonic: String::from(word),
-            suggestions: vec![], // TODO generate suggestions
+        .ok_or_else(|| common::Spanned {
+            span,
+            inner: AsmErr::UnknownMnemonic {
+                mnemonic: String::from(word),
+                suggestions: vec![], // TODO generate suggestions
+            },
         })
 }
 
 asm_parser!(pub mnemonic -> Mnemonic {
-    select!{AsmToken::Ident(txt) => txt}.try_map(|txt, span| {
-        decompose(txt).map_err(|_| {
+    select!{AsmToken::Ident(txt) => txt}.try_map(|txt, span: SimpleSpan| {
+        let common_span = (span.start as u32, span.end as u32);
+        decompose(txt, common_span).map_err(|_| {
             Rich::custom(span, format!("unknown instruction mnemonic '{txt}'"))
         })
     })
