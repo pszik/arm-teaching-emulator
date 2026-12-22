@@ -11,8 +11,6 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
-use std::time::Duration;
-
 use crate::widgets::*;
 use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use emulator::{ArmEmulator, EmuState, errors::EmuError};
@@ -24,6 +22,7 @@ use ratatui::{
     text::Line,
     widgets::{Block, Paragraph, Widget},
 };
+use std::time::Duration;
 
 fn display_state(state: &EmuState) -> &str {
     match state {
@@ -304,6 +303,13 @@ impl Widget for &UnarmedApp {
 
         let code_mem = Layout::vertical([Constraint::Percentage(50), Constraint::Percentage(50)])
             .split(cols[1]);
+
+        let codeview = CodeView::new(
+            snapshot.program_text,
+            self.state.code_scroll,
+            self.state.focus == FocusTarget::Code,
+        );
+        codeview.render(code_mem[0], buf);
 
         let memview = MemoryView::new(snapshot.memory, self.state.focus == FocusTarget::Memory);
         memview.render(code_mem[1], buf);
