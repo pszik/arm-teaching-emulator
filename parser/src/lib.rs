@@ -23,6 +23,7 @@ use crate::{directives::*, lexer::*, mnemonics::*};
 use atoms::*;
 use chumsky::{input::ValueInput, prelude::*};
 use common::{asm_errors::*, *};
+use mnemonics::{mnemonic, mnemonic_of_shape};
 use std::collections::BTreeMap;
 
 pub type Err<'src> = extra::Err<Rich<'src, AsmToken<'src>>>;
@@ -77,108 +78,7 @@ pub fn parse_program(program_text: &str) -> AsmResult<Vec<ParsedItem>> {
     })
 }
 
-asm_parser!(pub mnemonic -> Mnemonic {
-    select!{AsmToken::Ident(txt) => txt}.try_map(|txt, span| {
-        decompose(txt).map_err(|_| {
-            Rich::custom(span, format!("unknown instruction mnemonic '{txt}'"))
-        })
-    })
-});
-
-pub fn mnemonic_of_shape<'src, I>(shape: Shape) -> impl Parser<'src, I, Mnemonic, Err<'src>>
-where
-    I: ValueInput<'src, Token = AsmToken<'src>, Span = SimpleSpan>,
-{
-    mnemonic().filter(move |m| shape == Shape::from(m.op))
-}
-
-asm_parser!(pub shift_size -> ShiftSize {
-    choice((
-        imm().map(|n| ShiftSize::Imm(n as u8)),
-        reg().map(ShiftSize::Reg),
-    ))
-});
-
-asm_parser!(pub shift -> Shift {
-    choice((
-        just(AsmToken::Ident("lsl"))
-            .ignore_then(shift_size())
-            .map(Shift::lsl),
-        just(AsmToken::Ident("lsr"))
-            .ignore_then(shift_size())
-            .map(Shift::lsr),
-        just(AsmToken::Ident("asr"))
-            .ignore_then(shift_size())
-            .map(Shift::asr),
-        just(AsmToken::Ident("ror"))
-            .ignore_then(shift_size())
-            .map(Shift::ror),
-        just(AsmToken::Ident("rrx")).to(Shift::rrx)
-    ))
-});
-
-asm_parser!(pub operand -> Operand {
-    choice((
-        reg().then_ignore(comma()).then(shift()).map(|(r, s)| Operand::RegShift(r, s)),
-        reg().map(Operand::Reg),
-        imm().map(|n| Operand::Imm(n, false)),
-    ))
-});
-
-asm_parser!(address_operand -> (bool, Operand) {
-    let no_operand = empty().to((true, Operand::Imm(0, false)));
-    let imm_operand = neg_imm().map(|(sign, n)| (sign, Operand::Imm(n, false)));
-    let reg_operand = neg_reg().map(|(sign, r)| (sign, Operand::Reg(r)));
-    let shift_operand =
-        neg_reg().then_ignore(comma()).then(shift()).try_map(|((sign, r), sh), span| {
-            if let ShiftSize::Reg(_) = sh.shift_size() {
-                Err(Rich::custom(span, "shift by register not allowed in addresses"))
-            } else {
-                Ok((sign, Operand::RegShift(r, sh)))
-            }
-        });
-
-    choice((shift_operand, reg_operand, imm_operand, no_operand))
-});
-
-asm_parser!(address -> Address {
-    let no_index =
-        just(AsmToken::LBracket)
-        .ignore_then(reg())
-        .then(comma().ignore_then(address_operand()).or_not())
-        .then_ignore(just(AsmToken::RBracket))
-        .map(|(rn, offset)| match offset {
-            None => Address::Imm{ rn, offset: Operand::Imm(0, false), add: true },
-            Some((add, offset)) => Address::Imm { rn, offset, add}
-        });
-
-    let pre_index =
-        just(AsmToken::LBracket)
-        .ignore_then(reg())
-        .then(comma().ignore_then(address_operand()))
-        .then_ignore(just(AsmToken::RBracket))
-        .then_ignore(just(AsmToken::Exlamation))
-        .map(|(rn, (add, offset))| Address::PreIndex { rn, offset, add });
-
-    let post_index =
-        just(AsmToken::LBracket)
-        .ignore_then(reg())
-        .then_ignore(just(AsmToken::RBracket))
-        .then_ignore(comma())
-        .then(address_operand())
-        .map(|(rn, (add, offset))| Address::PostIndex { rn, offset, add });
-
-    choice((pre_index, post_index, no_index))
-});
-
-asm_parser!(pub reg_range -> Vec<Reg> {
-    reg().then_ignore(just(AsmToken::Minus)).then(reg())
-        .map(|(start, end)| {
-            (start as u32..=end as u32).map(Reg::from_bits).collect()
-        })
-});
-
-asm_parser!(pub block_params -> Vec<Reg> {
+asm_parser!(block_params -> Vec<Reg> {
    reg_range().or(reg().map(|r| vec![r]))
        .separated_by(just(AsmToken::Comma))
        .at_least(1)
@@ -187,7 +87,7 @@ asm_parser!(pub block_params -> Vec<Reg> {
        .delimited_by(just(AsmToken::LBrace), just(AsmToken::RBrace))
 });
 
-asm_parser!(pub alu_instr -> Instr {
+asm_parser!(alu_instr -> Instr {
     mnemonic_of_shape(Shape::Alu)
         .then(reg())
         .then_ignore(comma())
@@ -200,7 +100,7 @@ asm_parser!(pub alu_instr -> Instr {
         })
 });
 
-asm_parser!(pub mov_instr -> Instr {
+asm_parser!(mov_instr -> Instr {
     mnemonic_of_shape(Shape::Mov)
         .then(reg())
         .then_ignore(comma())
@@ -211,7 +111,7 @@ asm_parser!(pub mov_instr -> Instr {
         } )
 });
 
-asm_parser!(pub cmp_instr -> Instr {
+asm_parser!(cmp_instr -> Instr {
     mnemonic_of_shape(Shape::Cmp)
         .then(reg())
         .then_ignore(comma())
@@ -222,7 +122,7 @@ asm_parser!(pub cmp_instr -> Instr {
         })
 });
 
-asm_parser!(pub mul_instr -> Instr {
+asm_parser!(mul_instr -> Instr {
     mnemonic_of_shape(Shape::Mul)
         .then(reg())
         .then_ignore(comma())
@@ -232,7 +132,7 @@ asm_parser!(pub mul_instr -> Instr {
         .map(|(((m, rd), rm), rs)| Instr { cc: m.cond, op: Op::Mul { s: m.s, rd, rm, rs }})
 });
 
-asm_parser!(pub mla_instr -> Instr {
+asm_parser!(mla_instr -> Instr {
     mnemonic_of_shape(Shape::Mla)
         .then(reg())
         .then_ignore(comma())
@@ -244,7 +144,7 @@ asm_parser!(pub mla_instr -> Instr {
         .map(|((((m, rd), rm), rs), rn)| Instr { cc: m.cond, op: Op::Mla { s: m.s, rd, rm, rs, rn}})
 });
 
-asm_parser!(pub mem_instr -> Instr {
+asm_parser!(mem_instr -> Instr {
     mnemonic_of_shape(Shape::Mem)
         .then(reg())
         .then_ignore(comma())
@@ -255,7 +155,7 @@ asm_parser!(pub mem_instr -> Instr {
         })
 });
 
-asm_parser!(pub branch_instr -> Instr {
+asm_parser!(branch_instr -> Instr {
     mnemonic_of_shape(Shape::Branch)
         .then(select!{ AsmToken::Ident(txt) => String::from(txt)})
         .try_map(|(m, lbl), span| match m.op {
@@ -264,7 +164,7 @@ asm_parser!(pub branch_instr -> Instr {
         })
 });
 
-asm_parser!(pub block_instr -> Instr {
+asm_parser!(block_instr -> Instr {
     mnemonic_of_shape(Shape::Block)
         .then(reg())
         .then(just(AsmToken::Exlamation).or_not())
@@ -279,7 +179,7 @@ asm_parser!(pub block_instr -> Instr {
         })
 });
 
-asm_parser!(pub swi_instr -> Instr {
+asm_parser!(swi_instr -> Instr {
     mnemonic_of_shape(Shape::Swi)
         .then(select! { AsmToken::Number(n) => n })
         .map(|(m, n)| Instr { cc: m.cond, op: Op::Swi { value: n }})
@@ -304,7 +204,7 @@ asm_parser!(pub instr -> ParsedItem {
         .map(ParsedItem::Instr)
 });
 
-asm_parser!(pub newlines -> () {
+asm_parser!(newlines -> () {
     just(AsmToken::Newline).repeated().ignored()
 });
 

@@ -13,7 +13,7 @@
 
 use crate::{Err, asm_parser, lexer::AsmToken};
 use chumsky::{input::ValueInput, prelude::*};
-use common::Reg;
+use common::*;
 
 asm_parser!(pub comma -> () {
     just(AsmToken::Comma).ignored()
@@ -57,4 +57,90 @@ asm_parser!(pub reg -> Reg {
 
 asm_parser!(pub neg_reg -> (bool, Reg) {
     just(AsmToken::Minus).or_not().map(|sign| sign.is_none()).then(reg())
+});
+
+asm_parser!(pub shift_size -> ShiftSize {
+    choice((
+        imm().map(|n| ShiftSize::Imm(n as u8)),
+        reg().map(ShiftSize::Reg),
+    ))
+});
+
+asm_parser!(pub shift -> Shift {
+    choice((
+        just(AsmToken::Ident("lsl"))
+            .ignore_then(shift_size())
+            .map(Shift::lsl),
+        just(AsmToken::Ident("lsr"))
+            .ignore_then(shift_size())
+            .map(Shift::lsr),
+        just(AsmToken::Ident("asr"))
+            .ignore_then(shift_size())
+            .map(Shift::asr),
+        just(AsmToken::Ident("ror"))
+            .ignore_then(shift_size())
+            .map(Shift::ror),
+        just(AsmToken::Ident("rrx")).to(Shift::rrx)
+    ))
+});
+
+asm_parser!(pub operand -> Operand {
+    choice((
+        reg().then_ignore(comma()).then(shift()).map(|(r, s)| Operand::RegShift(r, s)),
+        reg().map(Operand::Reg),
+        imm().map(|n| Operand::Imm(n, false)),
+    ))
+});
+
+asm_parser!(address_operand -> (bool, Operand) {
+    let no_operand = empty().to((true, Operand::Imm(0, false)));
+    let imm_operand = neg_imm().map(|(sign, n)| (sign, Operand::Imm(n, false)));
+    let reg_operand = neg_reg().map(|(sign, r)| (sign, Operand::Reg(r)));
+    let shift_operand =
+        neg_reg().then_ignore(comma()).then(shift()).try_map(|((sign, r), sh), span| {
+            if let ShiftSize::Reg(_) = sh.shift_size() {
+                Err(Rich::custom(span, "shift by register not allowed in addresses"))
+            } else {
+                Ok((sign, Operand::RegShift(r, sh)))
+            }
+        });
+
+    choice((shift_operand, reg_operand, imm_operand, no_operand))
+});
+
+asm_parser!(pub address -> Address {
+    let no_index =
+        just(AsmToken::LBracket)
+        .ignore_then(reg())
+        .then(comma().ignore_then(address_operand()).or_not())
+        .then_ignore(just(AsmToken::RBracket))
+        .map(|(rn, offset)| match offset {
+            None => Address::Imm{ rn, offset: Operand::Imm(0, false), add: true },
+            Some((add, offset)) => Address::Imm { rn, offset, add}
+        });
+
+    let pre_index =
+        just(AsmToken::LBracket)
+        .ignore_then(reg())
+        .then(comma().ignore_then(address_operand()))
+        .then_ignore(just(AsmToken::RBracket))
+        .then_ignore(just(AsmToken::Exlamation))
+        .map(|(rn, (add, offset))| Address::PreIndex { rn, offset, add });
+
+    let post_index =
+        just(AsmToken::LBracket)
+        .ignore_then(reg())
+        .then_ignore(just(AsmToken::RBracket))
+        .then_ignore(comma())
+        .then(address_operand())
+        .map(|(rn, (add, offset))| Address::PostIndex { rn, offset, add });
+
+    choice((pre_index, post_index, no_index))
+});
+
+asm_parser!(pub reg_range -> Vec<Reg> {
+    reg().then_ignore(just(AsmToken::Minus)).then(reg())
+        .map(|(start, end)| {
+            (start as u32..=end as u32).map(Reg::from_bits).collect()
+        })
 });

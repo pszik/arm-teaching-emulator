@@ -11,6 +11,8 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
+use crate::{AsmToken, Err, asm_parser};
+use chumsky::{input::ValueInput, prelude::*};
 use common::{asm_errors::*, *};
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
@@ -180,4 +182,19 @@ pub fn decompose(word: &str) -> AsmResult<Mnemonic> {
             mnemonic: String::from(word),
             suggestions: vec![], // TODO generate suggestions
         })
+}
+
+asm_parser!(pub mnemonic -> Mnemonic {
+    select!{AsmToken::Ident(txt) => txt}.try_map(|txt, span| {
+        decompose(txt).map_err(|_| {
+            Rich::custom(span, format!("unknown instruction mnemonic '{txt}'"))
+        })
+    })
+});
+
+pub fn mnemonic_of_shape<'src, I>(shape: Shape) -> impl Parser<'src, I, Mnemonic, Err<'src>>
+where
+    I: ValueInput<'src, Token = AsmToken<'src>, Span = SimpleSpan>,
+{
+    mnemonic().filter(move |m| shape == Shape::from(m.op))
 }
