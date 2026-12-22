@@ -24,60 +24,29 @@ use atoms::*;
 use chumsky::{input::ValueInput, prelude::*};
 use common::{asm_errors::*, *};
 use mnemonics::{mnemonic, mnemonic_of_shape};
-use std::collections::BTreeMap;
 
 pub type Err<'src> = extra::Err<Rich<'src, AsmToken<'src>>>;
 
-type LineIndex = BTreeMap<usize, i32>;
-/// Returns the line on which the given character position sits.
-///
-/// Return value is a pair of the position of the first character on the line, and
-/// the line number.
-fn get_line(pos: usize, index: &LineIndex) -> (usize, i32) {
-    let (mut start, mut no) = (0, 1);
-    for (line_start, line_no) in index {
-        if pos <= *line_start {
-            break;
-        }
-        start = *line_start;
-        no = *line_no;
-    }
-    (start, no)
-}
-
 /// Attempt to parse the provided input as an entire assembly program.
-pub fn parse_program(program_text: &str) -> SpannedAsmResult<Vec<common::Spanned<ParsedItem>>> {
-    // maps char number to line number
-    let mut line_starts = BTreeMap::new();
-    let mut current_line = 1;
-    line_starts.insert(0, 1);
-    for (i, c) in program_text.char_indices() {
-        if c == '\n' {
-            current_line += 1;
-            line_starts.insert(i + 1, current_line);
-        }
-    }
-
+pub fn parse_program(program_text: &str) -> Result<Vec<common::Spanned<ParsedItem>>, AsmErrors> {
+    let line_index = LineIndex::new(program_text);
     let eoi = (program_text.len()..program_text.len()).into();
     let tokens = lexer::lex(program_text);
     let input = tokens.as_slice().map(eoi, |tok| (&tok.inner, &tok.span));
 
     let asm = assembly_file().parse(input).into_result().map_err(|es| {
-        let errors = es
-            .into_iter()
+        es.into_iter()
             .map(|e| {
-                let (start, line_no) = get_line(e.span().start, &line_starts);
-                format!(
-                    "line {line_no}, col {}: {}",
-                    e.span().start - start + 1,
-                    e.reason()
-                )
+                let (line, col) = line_index.line_col(e.span().start() as u32);
+                let err = AsmErr::SyntaxError {
+                    error: format!("line {line}, col {col}: {}", e.reason()),
+                };
+                common::Spanned {
+                    span: (e.span().start() as u32, e.span().end() as u32),
+                    inner: err,
+                }
             })
-            .collect::<Vec<_>>();
-        common::Spanned {
-            span: (0, 0),
-            inner: AsmErr::ParseErrors { errors },
-        }
+            .collect::<Vec<_>>()
     })?;
 
     Ok(asm

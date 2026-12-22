@@ -29,7 +29,7 @@ pub enum AsmErr {
         suggestions: Vec<String>,
     },
     /// A list of errors returned by the parser.
-    ParseErrors { errors: Vec<String> },
+    SyntaxError { error: String },
     /// Returned when a label is defined twice.
     DuplicateLabel { name: String },
     /// Returned if an instruction references a label that hasn't been defined.
@@ -39,6 +39,8 @@ pub enum AsmErr {
     /// Returned when the assembled program becomes too large for the emulator's memory.
     ProgramTooLarge,
 }
+
+pub type AsmErrors = Vec<Spanned<AsmErr>>;
 
 impl Display for AsmErr {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -57,12 +59,7 @@ impl Display for AsmErr {
                     )
                 }
             }
-            AsmErr::ParseErrors { errors } => {
-                for err in errors {
-                    writeln!(f, "{err}")?;
-                }
-                write!(f, "{} errors", errors.len())
-            }
+            AsmErr::SyntaxError { error } => write!(f, "syntax error: {error}"),
             AsmErr::DuplicateLabel { name } => write!(f, "label '{name}' was already defined"),
             AsmErr::UndefinedLabel { name } => write!(f, "label '{name}' has not been defined"),
             AsmErr::EncodingError(err) => write!(f, "{err}"),
