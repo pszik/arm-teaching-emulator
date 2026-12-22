@@ -24,7 +24,11 @@ asm_parser!(pub load_const -> PseudoInstr {
         .then_ignore(just(AsmToken::Equals))
         .then(select!{ AsmToken::Number(n) => n})
         .try_map(|((m, rd), n), span| match m.op {
-            Opcode::Mem(MemOp::ldr) => Ok(PseudoInstr::LoadConst(m.cond, n)),
+            Opcode::Mem(MemOp::ldr) => Ok(PseudoInstr::LoadConst{cc: m.cond, rd, value: n}),
             _ => Err(Rich::custom(span, "=constant values can only be used with LDR"))
         })
+});
+
+asm_parser!(pub nop -> PseudoInstr {
+    just(AsmToken::Ident("nop")).to(PseudoInstr::Nop)
 });

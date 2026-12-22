@@ -20,7 +20,7 @@ mod macros;
 mod mnemonics;
 mod pseudo;
 
-use crate::{directives::*, lexer::*, mnemonics::*};
+use crate::{directives::*, lexer::*, mnemonics::*, pseudo::*};
 use atoms::*;
 use chumsky::{input::ValueInput, prelude::*};
 use common::{asm_errors::*, *};
@@ -201,7 +201,8 @@ asm_parser!(pub instr -> ParsedItem {
                 swi_instr()
             ))
         )
-        .then_ignore(just(AsmToken::Newline).repeated().at_least(1))
+        .then_ignore(just(AsmToken::Newline))
+        .then_ignore(newlines())
         .map(ParsedItem::Instr)
 });
 
@@ -210,7 +211,10 @@ asm_parser!(newlines -> () {
 });
 
 asm_parser!(pub directive -> ParsedItem {
-    choice((defb(), defw(), defs(), align(), entry(), origin())).then_ignore(newlines()).map(ParsedItem::Directive)
+    choice((defb(), defw(), defs(), align(), entry(), origin()))
+        .then_ignore(just(AsmToken::Newline))
+        .then_ignore(newlines())
+        .map(ParsedItem::Directive)
 });
 
 asm_parser!(pub label_decl -> ParsedItem {
@@ -222,8 +226,15 @@ asm_parser!(pub label_decl -> ParsedItem {
         .map(ParsedItem::Label)
 });
 
+asm_parser!(pub pseudo_instr -> ParsedItem {
+    choice((nop(), load_const()))
+        .then_ignore(just(AsmToken::Newline))
+        .then_ignore(newlines())
+        .map(ParsedItem::PseudoInstr)
+});
+
 asm_parser!(pub assembly_file -> Vec<ParsedItem> {
-    let file_elem = choice((directive(), instr(), label_decl()));
+    let file_elem = choice((directive(), instr(), pseudo_instr(), label_decl()));
     newlines()
         .ignore_then(file_elem.repeated().at_least(1).collect::<Vec<_>>())
         .then_ignore(newlines())

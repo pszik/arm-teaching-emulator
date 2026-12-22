@@ -394,7 +394,8 @@ pub enum ParsedItem {
 /// Pseudo-instructions that appear in source but are replaced with real instructions by the assembler.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PseudoInstr {
-    LoadConst(CondCode, u32),
+    Nop,
+    LoadConst { cc: CondCode, rd: Reg, value: u32 },
 }
 
 /// The first and last bytes of a range of memory.
