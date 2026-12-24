@@ -24,7 +24,7 @@ use crate::{
     directives::*,
     lexer::*,
     mnemonics::*,
-    pseudos::{load_const, load_label, nop},
+    pseudos::{cmp_neg, load_const, load_label, mov_neg, nop},
 };
 use atoms::*;
 use chumsky::{input::ValueInput, prelude::*};
@@ -186,7 +186,9 @@ asm_parser!(pub instr -> chumsky::prelude::Spanned<ParsedItem> {
             choice((
                 alu_instr(),
                 mov_instr(),
+                mov_neg(),
                 cmp_instr(),
+                cmp_neg(),
                 mul_instr(),
                 mla_instr(),
                 mem_instr(),
