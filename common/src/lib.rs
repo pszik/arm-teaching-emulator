@@ -363,6 +363,7 @@ pub enum Directive {
     Align,
     Entry,
     Origin(u32),
+    LabelPlaceholder(String),
 }
 
 /// A pseudo-instruction that the assembler replaces with a real one.

@@ -201,6 +201,12 @@ fn replace_labels(
                 span: item.span,
                 inner: ParsedItem::Instr(replaced_item),
             });
+        } else if let ParsedItem::Directive(Directive::LabelPlaceholder(lbl)) = &item.inner {
+            let addr = symbols[lbl];
+            new_items.push(Spanned {
+                span: item.span,
+                inner: ParsedItem::Directive(Directive::Defw(vec![addr])),
+            });
         } else {
             new_items.push(item.clone());
         }
@@ -308,7 +314,30 @@ fn resolve_pseudos(parsed_items: Vec<Spanned<ParsedItem>>) -> Vec<Spanned<Parsed
                     }),
                 });
             }
-            PseudoOp::LoadLabel { rd: _, label: _ } => todo!(),
+            PseudoOp::LoadLabel { rd, label } => {
+                let const_label = format!("__const_{next_const_idx}");
+                next_const_idx += 1;
+
+                constant_pool.push(Spanned {
+                    span: (0, 0),
+                    inner: ParsedItem::Label(const_label.clone()),
+                });
+                constant_pool.push(Spanned {
+                    span: (0, 0),
+                    inner: ParsedItem::Directive(Directive::LabelPlaceholder(label)),
+                });
+                resolved_items.push(Spanned {
+                    span,
+                    inner: ParsedItem::Instr(Instr {
+                        cc: pseudo.cc,
+                        op: Op::Mem {
+                            op: MemOp::ldr,
+                            rd,
+                            addr: Address::Label(const_label),
+                        },
+                    }),
+                });
+            }
         }
     }
 
