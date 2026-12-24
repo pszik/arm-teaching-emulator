@@ -107,6 +107,19 @@ fn compute_layout(
                     }
                 }
             }
+            ParsedItem::PseudoInstr(PseudoInstr {
+                cc: _,
+                op: PseudoOp::Nop,
+            }) => (),
+            ParsedItem::PseudoInstr(_) => {
+                (current_address, overflow) = current_address.overflowing_add(4);
+                if overflow || current_address > memsize {
+                    return Err(vec![Spanned {
+                        span: (0, 0),
+                        inner: AsmErr::ProgramTooLarge,
+                    }]);
+                }
+            }
             _ => (),
         }
     }
@@ -253,13 +266,62 @@ fn produce_code(layout: &LayoutData) -> SpannedAsmResult<Image> {
     Ok(image)
 }
 
+fn resolve_pseudos(parsed_items: Vec<Spanned<ParsedItem>>) -> Vec<Spanned<ParsedItem>> {
+    let mut constant_pool: Vec<Spanned<ParsedItem>> = Vec::new();
+    let mut resolved_items: Vec<Spanned<ParsedItem>> = Vec::new();
+
+    let mut next_const_idx = 0;
+
+    for item in parsed_items {
+        let Spanned {
+            span,
+            inner: ParsedItem::PseudoInstr(pseudo),
+        } = item
+        else {
+            resolved_items.push(item);
+            continue;
+        };
+
+        match pseudo.op {
+            PseudoOp::Nop => (),
+            PseudoOp::LoadConst { rd, value } => {
+                let label = format!("__const_{next_const_idx}");
+                next_const_idx += 1;
+
+                constant_pool.push(Spanned {
+                    span: (0, 0),
+                    inner: ParsedItem::Label(label.clone()),
+                });
+                constant_pool.push(Spanned {
+                    span: (0, 0),
+                    inner: ParsedItem::Directive(Directive::Defw(vec![value])),
+                });
+                resolved_items.push(Spanned {
+                    span,
+                    inner: ParsedItem::Instr(Instr {
+                        cc: pseudo.cc,
+                        op: Op::Mem {
+                            op: MemOp::ldr,
+                            rd,
+                            addr: Address::Label(label),
+                        },
+                    }),
+                });
+            }
+            PseudoOp::LoadLabel { rd: _, label: _ } => todo!(),
+        }
+    }
+
+    [resolved_items, constant_pool].concat()
+}
+
 /// Assemble the provided assembly program ready for loading into the emulator.
 pub fn assemble_program<'src>(
     program_text: &'src str,
     memsize: u32,
 ) -> Result<ProgramData<'src>, AsmErrors> {
     let ParseResult { items, lines } = parser::parse_program(program_text)?;
-    let layout = compute_layout(items, memsize, &lines)?;
+    let layout = compute_layout(resolve_pseudos(items), memsize, &lines)?;
     let image = produce_code(&layout).map_err(|e| vec![e])?;
     Ok(ProgramData {
         image,
