@@ -30,29 +30,31 @@ asm_parser!(pub neg_imm -> (bool, u32) {
 });
 
 asm_parser!(pub reg -> Reg {
-    select! { AsmToken::Ident(r) => r }.try_map(|r, span| match r {
-        "r0" => Ok(Reg::r0),
-        "r1" => Ok(Reg::r1),
-        "r2" => Ok(Reg::r2),
-        "r3" => Ok(Reg::r3),
-        "r4" => Ok(Reg::r4),
-        "r5" => Ok(Reg::r5),
-        "r6" => Ok(Reg::r6),
-        "r7" => Ok(Reg::r7),
-        "r8" => Ok(Reg::r8),
-        "r9" => Ok(Reg::r9),
-        "r10" => Ok(Reg::r10),
-        "r11" => Ok(Reg::r11),
-        "r12" => Ok(Reg::r12),
-        "r13" => Ok(Reg::r13),
-        "r14" => Ok(Reg::r14),
-        "r15" => Ok(Reg::r15),
-        "fp" => Ok(Reg::fp),
-        "sp" => Ok(Reg::sp),
-        "lr" => Ok(Reg::lr),
-        "pc" => Ok(Reg::pc),
-        _ => Err(Rich::custom(span, format!("'{r}' is not a valid register name")))
-    })
+    select! { AsmToken::Ident(r) => r }
+        .map(|r| r.to_ascii_lowercase())
+        .try_map(|r, span| match r.as_str() {
+            "r0" => Ok(Reg::r0),
+            "r1" => Ok(Reg::r1),
+            "r2" => Ok(Reg::r2),
+            "r3" => Ok(Reg::r3),
+            "r4" => Ok(Reg::r4),
+            "r5" => Ok(Reg::r5),
+            "r6" => Ok(Reg::r6),
+            "r7" => Ok(Reg::r7),
+            "r8" => Ok(Reg::r8),
+            "r9" => Ok(Reg::r9),
+            "r10" => Ok(Reg::r10),
+            "r11" => Ok(Reg::r11),
+            "r12" => Ok(Reg::r12),
+            "r13" => Ok(Reg::r13),
+            "r14" => Ok(Reg::r14),
+            "r15" => Ok(Reg::r15),
+            "fp" => Ok(Reg::fp),
+            "sp" => Ok(Reg::sp),
+            "lr" => Ok(Reg::lr),
+            "pc" => Ok(Reg::pc),
+            _ => Err(Rich::custom(span, format!("'{r}' is not a valid register name")))
+        })
 });
 
 asm_parser!(pub neg_reg -> (bool, Reg) {
