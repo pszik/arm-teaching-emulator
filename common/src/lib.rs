@@ -472,6 +472,7 @@ impl LineIndex {
 }
 
 /// A mapping from byte offsets in an assembled binary to line numbers in the source text.
+#[derive(Default)]
 pub struct ByteMap {
     line_bytes: BTreeMap<u32, u32>,
 }
@@ -500,14 +501,7 @@ impl ByteMap {
     }
 }
 
-impl Default for ByteMap {
-    fn default() -> Self {
-        ByteMap {
-            line_bytes: BTreeMap::new(),
-        }
-    }
-}
-
+/// Wrapper for the data required to set up a new emulator.
 pub struct ProgramData<'src> {
     pub image: Image,
     pub program_text: &'src str,
