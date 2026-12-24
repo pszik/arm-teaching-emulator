@@ -196,7 +196,7 @@ fn replace_labels(
     Ok(new_items)
 }
 
-fn produce_code(layout: LayoutData) -> SpannedAsmResult<Image> {
+fn produce_code(layout: &LayoutData) -> SpannedAsmResult<Image> {
     // replace labels with computed addresses
     let (new_items, errors): (Vec<_>, Vec<_>) = layout
         .items
@@ -215,7 +215,7 @@ fn produce_code(layout: LayoutData) -> SpannedAsmResult<Image> {
     let mut image = Image {
         bytes: BTreeMap::new(),
         code: BTreeMap::new(),
-        symbols: layout.symbols,
+        symbols: layout.symbols.clone(),
         entry: 0,
     };
 
@@ -254,10 +254,18 @@ fn produce_code(layout: LayoutData) -> SpannedAsmResult<Image> {
 }
 
 /// Assemble the provided assembly program ready for loading into the emulator.
-pub fn assemble_program(program_text: &str, memsize: u32) -> Result<Image, AsmErrors> {
+pub fn assemble_program<'src>(
+    program_text: &'src str,
+    memsize: u32,
+) -> Result<ProgramData<'src>, AsmErrors> {
     let ParseResult { items, lines } = parser::parse_program(program_text)?;
     let layout = compute_layout(items, memsize, &lines)?;
-    produce_code(layout).map_err(|e| vec![e])
+    let image = produce_code(&layout).map_err(|e| vec![e])?;
+    Ok(ProgramData {
+        image,
+        program_text,
+        byte_map: layout.byte_map,
+    })
 }
 
 #[cfg(test)]

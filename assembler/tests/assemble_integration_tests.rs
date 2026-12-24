@@ -30,7 +30,7 @@ fn test_assemble() {
 
     let image = match assembler::assemble_program(TEST_INPUT, 50) {
         Err(err) => panic!("{:?}", err),
-        Ok(image) => image,
+        Ok(program_data) => program_data.image,
     };
 
     assert_eq!(expected, image);
