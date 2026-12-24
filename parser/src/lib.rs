@@ -18,8 +18,14 @@ mod directives;
 mod lexer;
 mod macros;
 mod mnemonics;
+mod pseudos;
 
-use crate::{directives::*, lexer::*, mnemonics::*};
+use crate::{
+    directives::*,
+    lexer::*,
+    mnemonics::*,
+    pseudos::{load_const, load_label, nop},
+};
 use atoms::*;
 use chumsky::{input::ValueInput, prelude::*};
 use common::{asm_errors::*, *};
@@ -215,8 +221,16 @@ asm_parser!(pub label_decl -> chumsky::prelude::Spanned<ParsedItem> {
         .spanned()
 });
 
+asm_parser!(pub pseudo_instr -> chumsky::prelude::Spanned<ParsedItem> {
+    choice((nop(), load_const(), load_label()))
+        .then_ignore(just(AsmToken::Newline))
+        .then_ignore(newlines())
+        .map(ParsedItem::PseudoInstr)
+        .spanned()
+});
+
 asm_parser!(pub assembly_file -> Vec<chumsky::prelude::Spanned<ParsedItem>> {
-    let file_elem = choice((directive(), instr(), label_decl()));
+    let file_elem = choice((directive(), instr(), pseudo_instr(), label_decl()));
     newlines()
         .ignore_then(file_elem.repeated().at_least(1).collect::<Vec<_>>())
         .then_ignore(newlines())

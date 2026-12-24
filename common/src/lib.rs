@@ -365,6 +365,20 @@ pub enum Directive {
     Origin(u32),
 }
 
+/// A pseudo-instruction that the assembler replaces with a real one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PseudoInstr {
+    pub cc: CondCode,
+    pub op: PseudoOp,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PseudoOp {
+    Nop,
+    LoadConst { rd: Reg, value: u32 },
+    LoadLabel { rd: Reg, label: String },
+}
+
 /// A single element parsed from an assembly file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ParsedItem {
@@ -375,7 +389,7 @@ pub enum ParsedItem {
     /// An assembler directive (e.g. `defb`)
     Directive(Directive),
     /// A pseudo-instruction (e.g. `cmp r0, #-5`)
-    PseudoInstr,
+    PseudoInstr(PseudoInstr),
 }
 
 /// The first and last bytes of a range of memory.
