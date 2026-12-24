@@ -93,6 +93,11 @@ impl UnarmedApp {
     pub fn run(&mut self, terminal: &mut DefaultTerminal) -> std::io::Result<()> {
         self.running = true;
         while self.running {
+            let snapshot = self.emulator.snapshot();
+            let pc = snapshot.registers[15];
+            let pc_line = snapshot.byte_map.line(pc);
+            self.state.code_scroll = pc_line as u16;
+
             match self.emulator.state() {
                 EmuState::AwaitingStrOutput(txt) => {
                     for mut c in txt.chars() {
