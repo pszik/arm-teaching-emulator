@@ -18,7 +18,7 @@ use crate::{
     mnemonics::{Opcode, Shape, mnemonic_of_shape},
 };
 use chumsky::{input::ValueInput, prelude::*};
-use common::{CondCode, PseudoInstr, PseudoOp};
+use common::*;
 
 asm_parser!(pub nop -> PseudoInstr {
     just(AsmToken::Ident("nop")).to(PseudoInstr { cc: CondCode::al, op: PseudoOp::Nop})
@@ -42,4 +42,32 @@ asm_parser!(pub load_label -> PseudoInstr {
         .then_ignore(just(AsmToken::Equals))
         .then(select! {AsmToken::Ident(lbl) => String::from(lbl)})
         .map(|((m, rd), label)| PseudoInstr { cc: m.cond, op: PseudoOp::LoadLabel{rd, label} })
+});
+
+asm_parser!(pub mov_neg -> Instr {
+    mnemonic_of_shape(Shape::Mov)
+        .filter(|m| m.op == Opcode::Mov(DataMovOp::mov))
+        .then(reg())
+        .then_ignore(comma())
+        .then_ignore(just(AsmToken::Hash))
+        .then_ignore(just(AsmToken::Minus))
+        .then(select!{ AsmToken::Number(n) => n })
+        .map(|((m, rd), n)| Instr {
+            cc: m.cond,
+            op: Op::DataMov { op: DataMovOp::mvn, s: m.s, rd, op2: Operand::Imm(n, false)}
+        })
+});
+
+asm_parser!(pub cmp_neg -> Instr {
+    mnemonic_of_shape(Shape::Cmp)
+        .filter(|m| m.op == Opcode::Cmp(DataCmpOp::cmp))
+        .then(reg())
+        .then_ignore(comma())
+        .then_ignore(just(AsmToken::Hash))
+        .then_ignore(just(AsmToken::Minus))
+        .then(select!{ AsmToken::Number(n) => n })
+        .map(|((m, rn), n)| Instr {
+            cc: m.cond,
+            op: Op::DataCmp { op: DataCmpOp::cmn, rn, op2: Operand::Imm(n, false)}
+        })
 });
