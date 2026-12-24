@@ -104,8 +104,8 @@ fn main() -> std::io::Result<()> {
     };
 
     let program_text = std::fs::read_to_string(args.asm_file)?;
-    let image = match assembler::assemble_program(&program_text, memsize) {
-        Ok(image) => image,
+    let program_data = match assembler::assemble_program(&program_text, memsize) {
+        Ok(program_data) => program_data,
         Err(es) => {
             println!("There were assembly errors:");
             println!();
@@ -121,7 +121,7 @@ fn main() -> std::io::Result<()> {
     }
 
     let mut emulator = ArmEmulator::new(memsize);
-    if let Err(e) = emulator.load(image, &program_text) {
+    if let Err(e) = emulator.load(program_data) {
         println!("{e}");
         exit(1);
     }

@@ -53,6 +53,7 @@ pub struct Snapshot<'a> {
     pub memory: &'a Memory,
     pub state: &'a EmuState,
     pub program_text: &'a Vec<String>,
+    pub byte_map: &'a ByteMap,
 }
 
 /// The emulator coordinates the actions of the different components.
@@ -62,6 +63,7 @@ pub struct ArmEmulator {
     state: EmuState,
     entry_point: u32,
     program_text: Vec<String>,
+    byte_map: ByteMap,
 }
 
 impl Default for ArmEmulator {
@@ -73,6 +75,7 @@ impl Default for ArmEmulator {
             state: EmuState::Halted,
             entry_point: 0,
             program_text: Vec::new(),
+            byte_map: ByteMap::default(),
         }
     }
 }
@@ -88,6 +91,7 @@ impl ArmEmulator {
             state: EmuState::Halted,
             entry_point: 0,
             program_text: Vec::new(),
+            byte_map: ByteMap::default(),
         }
     }
 
@@ -104,27 +108,29 @@ impl ArmEmulator {
             memory: &self.memory,
             state: &self.state,
             program_text: &self.program_text,
+            byte_map: &self.byte_map,
         }
     }
 
     /// Load the provided image into memory, ready to run.
-    pub fn load(&mut self, img: Image, program_text: &str) -> EmuResult<()> {
-        self.entry_point = img.entry;
+    pub fn load<'src>(&mut self, program: ProgramData<'src>) -> EmuResult<()> {
+        self.entry_point = program.image.entry;
         self.reset();
         self.memory.reset();
 
-        for (mut addr, bytes) in img.bytes {
+        for (mut addr, bytes) in program.image.bytes {
             for b in bytes {
                 self.memory.write_byte(addr, b)?;
                 addr += 1;
             }
         }
 
-        for (addr, word) in img.code {
+        for (addr, word) in program.image.code {
             self.memory.write_word(addr, word)?;
         }
 
-        self.program_text = program_text.lines().map(String::from).collect();
+        self.program_text = program.program_text.lines().map(String::from).collect();
+        self.byte_map = program.byte_map;
 
         Ok(())
     }

@@ -499,3 +499,17 @@ impl ByteMap {
         self.line_bytes[&byte]
     }
 }
+
+impl Default for ByteMap {
+    fn default() -> Self {
+        ByteMap {
+            line_bytes: BTreeMap::new(),
+        }
+    }
+}
+
+pub struct ProgramData<'src> {
+    pub image: Image,
+    pub program_text: &'src str,
+    pub byte_map: ByteMap,
+}
