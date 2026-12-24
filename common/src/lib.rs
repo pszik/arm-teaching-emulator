@@ -404,6 +404,15 @@ impl ParsedItem {
             inner: self.clone(),
         }
     }
+
+    pub fn encoded_width(&self) -> u32 {
+        match self {
+            ParsedItem::Instr(_) => 4,
+            ParsedItem::Directive(Directive::Defb(bytes)) => bytes.len() as u32,
+            ParsedItem::Directive(Directive::Defw(words)) => words.len() as u32 * 4,
+            _ => 0,
+        }
+    }
 }
 
 impl<T: Clone + Eq> Deref for Spanned<T> {
@@ -459,5 +468,34 @@ impl LineIndex {
             start_pos = *start;
         }
         (line_pos, pos - start_pos)
+    }
+}
+
+/// A mapping from byte offsets in an assembled binary to line numbers in the source text.
+pub struct ByteMap {
+    line_bytes: BTreeMap<u32, u32>,
+}
+
+impl ByteMap {
+    pub fn new(items: &BTreeMap<u32, Vec<Spanned<ParsedItem>>>, line_index: &LineIndex) -> ByteMap {
+        let mut line_bytes = BTreeMap::new();
+        for (addr, addr_items) in items {
+            for Spanned {
+                span: (start, _),
+                inner,
+            } in addr_items
+            {
+                let (line, _) = line_index.line_col(*start);
+                for b in *addr..*addr + inner.encoded_width() {
+                    line_bytes.insert(b, line);
+                }
+            }
+        }
+
+        ByteMap { line_bytes }
+    }
+
+    pub fn line(&self, byte: u32) -> u32 {
+        self.line_bytes[&byte]
     }
 }

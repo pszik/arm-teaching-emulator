@@ -19,16 +19,19 @@ mod encoder_tests;
 
 use crate::encoder::Encodable;
 use common::{asm_errors::*, *};
+use parser::ParseResult;
 use std::collections::{BTreeMap, HashMap};
 
 struct LayoutData {
     symbols: HashMap<String, u32>,
     items: BTreeMap<u32, Vec<Spanned<ParsedItem>>>,
+    byte_map: ByteMap,
 }
 
 fn compute_layout(
     parsed_items: Vec<Spanned<ParsedItem>>,
     memsize: u32,
+    line_index: &LineIndex,
 ) -> Result<LayoutData, AsmErrors> {
     let mut symbols = HashMap::new();
     let mut items = Vec::new();
@@ -112,9 +115,11 @@ fn compute_layout(
     for (addr, item) in items {
         item_map.entry(addr).or_default().push(item);
     }
+    let byte_map = ByteMap::new(&item_map, line_index);
     Ok(LayoutData {
         symbols,
         items: item_map,
+        byte_map,
     })
 }
 
@@ -250,8 +255,8 @@ fn produce_code(layout: LayoutData) -> SpannedAsmResult<Image> {
 
 /// Assemble the provided assembly program ready for loading into the emulator.
 pub fn assemble_program(program_text: &str, memsize: u32) -> Result<Image, AsmErrors> {
-    let items = parser::parse_program(program_text)?;
-    let layout = compute_layout(items, memsize)?;
+    let ParseResult { items, lines } = parser::parse_program(program_text)?;
+    let layout = compute_layout(items, memsize, &lines)?;
     produce_code(layout).map_err(|e| vec![e])
 }
 
@@ -292,7 +297,14 @@ mod tests {
             item4.clone(),
             item5.clone(),
         ];
-        let Ok(LayoutData { symbols, items }) = compute_layout(parsed_items, 64) else {
+
+        let lines = LineIndex::new("test");
+        let Ok(LayoutData {
+            symbols,
+            items,
+            byte_map: _,
+        }) = compute_layout(parsed_items, 64, &lines)
+        else {
             panic!("failed to compute layout data");
         };
 
