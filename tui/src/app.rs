@@ -316,7 +316,11 @@ impl Widget for &UnarmedApp {
         );
         codeview.render(code_mem[0], buf);
 
-        let memview = MemoryView::new(snapshot.memory, self.state.focus == FocusTarget::Memory);
+        let memview = MemoryView::new(
+            snapshot.memory,
+            self.state.memory_scroll as usize,
+            self.state.focus == FocusTarget::Memory,
+        );
         memview.render(code_mem[1], buf);
 
         let terminal = Terminal::new(

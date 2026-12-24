@@ -67,7 +67,8 @@ impl<'a> Widget for &Terminal<'a> {
             });
 
         let buf_lines: Vec<Line> = self.buffer.lines().map(Line::from).collect();
-        let content = Text::from(buf_lines.clone());
+        let line_count = buf_lines.len();
+        let content = Text::from(buf_lines);
         let content_display = Paragraph::new(content)
             .block(block)
             .scroll((self.y_scroll, 0))
@@ -75,8 +76,7 @@ impl<'a> Widget for &Terminal<'a> {
         content_display.render(area, buf);
 
         let scrollbar = Scrollbar::new(ratatui::widgets::ScrollbarOrientation::VerticalRight);
-        let mut scrollbar_state =
-            ScrollbarState::new(buf_lines.len()).position(self.y_scroll as usize);
+        let mut scrollbar_state = ScrollbarState::new(line_count).position(self.y_scroll as usize);
         scrollbar.render(area, buf, &mut scrollbar_state);
     }
 }

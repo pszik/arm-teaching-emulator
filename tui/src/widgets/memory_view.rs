@@ -13,8 +13,11 @@
 
 use emulator::memory::Memory;
 use ratatui::style::Style;
+use ratatui::symbols::border;
 use ratatui::text::Line;
-use ratatui::widgets::{Block, Cell, Padding, Row, Table, Widget};
+use ratatui::widgets::{
+    Block, Cell, Padding, Row, Scrollbar, ScrollbarState, StatefulWidget, Table, TableState, Widget,
+};
 
 fn display_byte(b: u8) -> char {
     match b {
@@ -25,12 +28,17 @@ fn display_byte(b: u8) -> char {
 
 pub struct MemoryView<'a> {
     memory: &'a Memory,
+    y_scroll: usize,
     focus: bool,
 }
 
 impl<'a> MemoryView<'a> {
-    pub fn new(memory: &'a Memory, focus: bool) -> MemoryView<'a> {
-        MemoryView { memory, focus }
+    pub fn new(memory: &'a Memory, y_scroll: usize, focus: bool) -> MemoryView<'a> {
+        MemoryView {
+            memory,
+            y_scroll,
+            focus,
+        }
     }
 }
 
@@ -76,16 +84,23 @@ impl<'a> Widget for &MemoryView<'a> {
             rows.push(Row::new(cells));
             loc += 8;
         }
+        let row_count = rows.len();
 
         let block_style = if self.focus {
             Style::default().bold()
         } else {
             Style::default()
         };
+        let border_style = if self.focus {
+            border::THICK
+        } else {
+            border::PLAIN
+        };
 
         let block_title = if self.focus { " [Memory] " } else { " Memory " };
         let block = Block::bordered()
             .title(Line::from(block_title))
+            .border_set(border_style)
             .border_style(block_style)
             .padding(Padding {
                 top: 0,
@@ -102,6 +117,11 @@ impl<'a> Widget for &MemoryView<'a> {
             .rows(rows)
             .block(block);
 
-        table.render(area, buf);
+        let mut table_state = TableState::default().with_offset(self.y_scroll);
+        StatefulWidget::render(&table, area, buf, &mut table_state);
+
+        let scrollbar = Scrollbar::new(ratatui::widgets::ScrollbarOrientation::VerticalRight);
+        let mut scrollbar_state = ScrollbarState::new(row_count).position(self.y_scroll as usize);
+        scrollbar.render(area, buf, &mut scrollbar_state);
     }
 }

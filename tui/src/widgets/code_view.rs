@@ -12,6 +12,7 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 use ratatui::style::Style;
+use ratatui::symbols::border;
 use ratatui::text::Line;
 use ratatui::widgets::{
     Block, Cell, Padding, Row, Scrollbar, ScrollbarState, StatefulWidget, Table, TableState, Widget,
@@ -43,10 +44,16 @@ impl<'a> Widget for &CodeView<'a> {
         } else {
             Style::default()
         };
+        let border_style = if self.focus {
+            border::THICK
+        } else {
+            border::PLAIN
+        };
 
         let block_title = if self.focus { " [Memory] " } else { " Memory " };
         let block = Block::bordered()
             .title(Line::from(block_title))
+            .border_set(border_style)
             .border_style(block_style)
             .padding(Padding {
                 top: 0,
@@ -73,7 +80,7 @@ impl<'a> Widget for &CodeView<'a> {
                     .bottom_margin(1),
             )
             .rows(table_rows)
-            .highlight_symbol(">> ")
+            .highlight_symbol("PC-> ")
             .row_highlight_style(Style::default().bold())
             .block(block);
 
