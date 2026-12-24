@@ -135,7 +135,7 @@ asm_parser!(pub address -> Address {
         .then(address_operand())
         .map(|(rn, (add, offset))| Address::PostIndex { rn, offset, add });
 
-    let label = select! { AsmToken::Ident(lbl) => String::from(lbl) }.map(|lbl| Address::Label(lbl));
+    let label = select! { AsmToken::Ident(lbl) => String::from(lbl) }.map(Address::Label);
 
     choice((pre_index, post_index, no_index, label))
 });
