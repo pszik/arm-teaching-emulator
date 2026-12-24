@@ -239,7 +239,12 @@ impl Encodable for Op {
                         "immediate memory offsets cannot be larger than 4095",
                     )));
                 }
-                code = (code << 12) | addr.offset().encode()?;
+                let offset_code = if let Operand::Imm(n, _) = addr.offset() {
+                    n & 0xfff
+                } else {
+                    addr.offset().encode()?
+                };
+                code = (code << 12) | offset_code;
                 Ok(code)
             }
             Op::Branch { link, target } => {

@@ -27,8 +27,13 @@ use mnemonics::{mnemonic, mnemonic_of_shape};
 
 pub type Err<'src> = extra::Err<Rich<'src, AsmToken<'src>>>;
 
+pub struct ParseResult {
+    pub items: Vec<common::Spanned<ParsedItem>>,
+    pub lines: LineIndex,
+}
+
 /// Attempt to parse the provided input as an entire assembly program.
-pub fn parse_program(program_text: &str) -> Result<Vec<common::Spanned<ParsedItem>>, AsmErrors> {
+pub fn parse_program(program_text: &str) -> Result<ParseResult, AsmErrors> {
     let line_index = LineIndex::new(program_text);
     let eoi = (program_text.len()..program_text.len()).into();
     let tokens = lexer::lex(program_text);
@@ -49,13 +54,17 @@ pub fn parse_program(program_text: &str) -> Result<Vec<common::Spanned<ParsedIte
             .collect::<Vec<_>>()
     })?;
 
-    Ok(asm
+    let items = asm
         .into_iter()
         .map(|it| common::Spanned {
             span: (it.span.start() as u32, it.span.end() as u32),
             inner: it.inner,
         })
-        .collect())
+        .collect();
+    Ok(ParseResult {
+        items,
+        lines: line_index,
+    })
 }
 
 asm_parser!(block_params -> Vec<Reg> {

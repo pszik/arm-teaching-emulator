@@ -92,8 +92,8 @@ fn test_parse_program_1() {
     let result = parser::parse_program(SAMPLE_INPUT);
     match result {
         Err(es) => panic!("{:?}", es),
-        Ok(items) => {
-            let items: Vec<ParsedItem> = items.into_iter().map(|it| it.inner).collect();
+        Ok(result) => {
+            let items: Vec<ParsedItem> = result.items.into_iter().map(|it| it.inner).collect();
             assert_eq!(expected, items);
         }
     }
@@ -167,8 +167,8 @@ fn test_parse_program_2() {
     let result = parser::parse_program(MEMORY_INSTRS);
     match result {
         Err(es) => panic!("{:?}", es),
-        Ok(items) => {
-            let items: Vec<ParsedItem> = items.into_iter().map(|it| it.inner).collect();
+        Ok(result) => {
+            let items: Vec<ParsedItem> = result.items.into_iter().map(|it| it.inner).collect();
             assert_eq!(expected, items);
         }
     }
