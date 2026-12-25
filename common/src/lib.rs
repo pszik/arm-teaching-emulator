@@ -125,8 +125,8 @@ impl ByteMap {
         ByteMap { line_bytes }
     }
 
-    pub fn line(&self, byte: u32) -> u32 {
-        self.line_bytes[&byte]
+    pub fn line(&self, byte: u32) -> Option<u32> {
+        self.line_bytes.get(&byte).copied()
     }
 }
 

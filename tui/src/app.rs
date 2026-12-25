@@ -95,7 +95,10 @@ impl UnarmedApp {
         while self.running {
             let snapshot = self.emulator.snapshot();
             let pc = snapshot.registers[15];
-            let pc_line = snapshot.byte_map.line(pc);
+            let pc_line = snapshot
+                .byte_map
+                .line(pc)
+                .unwrap_or(self.state.code_scroll as u32);
             self.state.code_scroll = pc_line as u16;
 
             match self.emulator.state() {

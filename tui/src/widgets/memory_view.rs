@@ -121,7 +121,7 @@ impl<'a> Widget for &MemoryView<'a> {
         StatefulWidget::render(&table, area, buf, &mut table_state);
 
         let scrollbar = Scrollbar::new(ratatui::widgets::ScrollbarOrientation::VerticalRight);
-        let mut scrollbar_state = ScrollbarState::new(row_count).position(self.y_scroll as usize);
+        let mut scrollbar_state = ScrollbarState::new(row_count).position(self.y_scroll);
         scrollbar.render(area, buf, &mut scrollbar_state);
     }
 }
