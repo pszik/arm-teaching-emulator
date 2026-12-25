@@ -50,7 +50,7 @@ impl<'a> Widget for &CodeView<'a> {
             border::PLAIN
         };
 
-        let block_title = if self.focus { " [Memory] " } else { " Memory " };
+        let block_title = if self.focus { " [Source] " } else { " Source " };
         let block = Block::bordered()
             .title(Line::from(block_title))
             .border_set(border_style)
