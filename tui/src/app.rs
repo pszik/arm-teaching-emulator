@@ -265,6 +265,10 @@ impl UnarmedApp {
             self.state.terminal_buffer.push(c);
             self.emulator.provide_input(c);
             self.emulator.resume();
+        } else if let KeyCode::Enter = event.code {
+            self.state.terminal_buffer.push('\n');
+            self.emulator.provide_input('\n');
+            self.emulator.resume();
         }
 
         Ok(())
