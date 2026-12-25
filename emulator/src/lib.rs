@@ -22,10 +22,10 @@ pub mod errors;
 mod execute;
 pub mod memory;
 
-use crate::{cpu::Flags, errors::*};
 use common::*;
-use cpu::Cpu;
-use memory::Memory;
+use cpu::{Cpu, Flags};
+use errors::*;
+use memory::{Bus, Memory};
 
 /// Execution states the emulator can be in.
 #[derive(Debug, Clone, PartialEq, Eq)]

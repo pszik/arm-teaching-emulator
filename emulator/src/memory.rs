@@ -13,6 +13,21 @@
 
 use crate::errors::*;
 
+pub trait Bus {
+    /// Returns the single byte at the specified address.
+    fn read_byte(&self, addr: u32) -> EmuResult<u8>;
+    /// Returns the four bytes beginning at the specified address as a 32-bit integer.
+    ///
+    /// This method assumes *little-endian* encoding.
+    fn read_word(&self, addr: u32) -> EmuResult<u32>;
+    /// Sets the value of the single byte at the specified address.
+    fn write_byte(&mut self, addr: u32, value: u8) -> EmuResult<()>;
+    /// Sets the four bytes beginning at the specified address based on the value of a 32-bit integer.
+    ///
+    /// This method assumes *little-endian* encoding.
+    fn write_word(&mut self, addr: u32, value: u32) -> EmuResult<()>;
+}
+
 /// Represents an addressable region of memory.
 #[derive(Debug, Clone)]
 pub struct Memory {
@@ -50,10 +65,10 @@ impl Memory {
     pub fn reset(&mut self) {
         self.bytes.fill(0);
     }
+}
 
-    /// Returns the single byte at the specified address.
-    #[inline]
-    pub fn read_byte(&self, addr: u32) -> EmuResult<u8> {
+impl Bus for Memory {
+    fn read_byte(&self, addr: u32) -> EmuResult<u8> {
         if addr >= self.memsize {
             return Err(EmuError::AddrOutOfRange {
                 addr,
@@ -63,9 +78,7 @@ impl Memory {
         Ok(self.bytes[addr as usize])
     }
 
-    /// Sets the value of the single byte at the specified address.
-    #[inline]
-    pub fn write_byte(&mut self, addr: u32, byte: u8) -> EmuResult<()> {
+    fn write_byte(&mut self, addr: u32, byte: u8) -> EmuResult<()> {
         if addr >= self.memsize {
             return Err(EmuError::AddrOutOfRange {
                 addr,
@@ -76,10 +89,7 @@ impl Memory {
         Ok(())
     }
 
-    /// Returns the four bytes beginning at the specified address as a 32-bit integer.
-    ///
-    /// This method assumes *little-endian* encoding.
-    pub fn read_word(&self, addr: u32) -> EmuResult<u32> {
+    fn read_word(&self, addr: u32) -> EmuResult<u32> {
         if addr >= self.memsize
             || addr + 1 >= self.memsize
             || addr + 2 >= self.memsize
@@ -99,10 +109,7 @@ impl Memory {
         Ok(b0 | b1 | b2 | b3)
     }
 
-    /// Sets the four bytes beginning at the specified address based on the value of a 32-bit integer.
-    ///
-    /// This method assumes *little-endian* encoding.
-    pub fn write_word(&mut self, addr: u32, word: u32) -> EmuResult<()> {
+    fn write_word(&mut self, addr: u32, word: u32) -> EmuResult<()> {
         if addr >= self.memsize
             || addr + 1 >= self.memsize
             || addr + 2 >= self.memsize

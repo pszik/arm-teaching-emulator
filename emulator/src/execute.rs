@@ -12,7 +12,10 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 use super::*;
-use crate::cpu::{alu, shifter};
+use crate::{
+    cpu::{alu, shifter},
+    memory::Bus,
+};
 
 impl ArmEmulator {
     fn resolve_operand(&self, op: Operand) -> (u32, bool) {
