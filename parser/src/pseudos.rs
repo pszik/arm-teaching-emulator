@@ -18,7 +18,7 @@ use crate::{
     mnemonics::{Opcode, Shape, mnemonic_of_shape},
 };
 use chumsky::{input::ValueInput, prelude::*};
-use common::{isa::*, *};
+use common::{ast::*, isa::*};
 
 asm_parser!(pub nop -> PseudoInstr {
     just(AsmToken::Ident("nop")).to(PseudoInstr { cc: CondCode::al, op: PseudoOp::Nop})

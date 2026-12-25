@@ -18,7 +18,7 @@ pub mod encoder;
 mod encoder_tests;
 
 use crate::encoder::Encodable;
-use common::{asm_errors::*, isa::*, *};
+use common::{asm_errors::*, ast::*, isa::*, *};
 use parser::ParseResult;
 use std::collections::{BTreeMap, HashMap};
 

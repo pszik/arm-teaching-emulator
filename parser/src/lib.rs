@@ -28,7 +28,7 @@ use crate::{
 };
 use atoms::*;
 use chumsky::{input::ValueInput, prelude::*};
-use common::{asm_errors::*, isa::*, *};
+use common::{asm_errors::*, ast::ParsedItem, isa::*, *};
 use mnemonics::{mnemonic, mnemonic_of_shape};
 
 pub type Err<'src> = extra::Err<Rich<'src, AsmToken<'src>>>;

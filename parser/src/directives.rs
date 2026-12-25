@@ -14,7 +14,7 @@
 use crate::Err;
 use crate::{asm_parser, lexer::AsmToken};
 use chumsky::{input::ValueInput, prelude::*};
-use common::Directive;
+use common::ast::Directive;
 
 asm_parser!(pub defb -> Directive {
     just(AsmToken::Ident("defb"))
