@@ -18,7 +18,7 @@ use crate::{
     mnemonics::{Opcode, Shape, mnemonic_of_shape},
 };
 use chumsky::{input::ValueInput, prelude::*};
-use common::*;
+use common::{isa::*, *};
 
 asm_parser!(pub nop -> PseudoInstr {
     just(AsmToken::Ident("nop")).to(PseudoInstr { cc: CondCode::al, op: PseudoOp::Nop})
@@ -26,7 +26,7 @@ asm_parser!(pub nop -> PseudoInstr {
 
 asm_parser!(pub load_const -> PseudoInstr {
     mnemonic_of_shape(Shape::Mem)
-        .filter(|m| m.op == Opcode::Mem(common::MemOp::ldr))
+        .filter(|m| m.op == Opcode::Mem(MemOp::ldr))
         .then(reg())
         .then_ignore(comma())
         .then_ignore(just(AsmToken::Equals))
@@ -36,7 +36,7 @@ asm_parser!(pub load_const -> PseudoInstr {
 
 asm_parser!(pub load_label -> PseudoInstr {
     mnemonic_of_shape(Shape::Mem)
-        .filter(|m| m.op == Opcode::Mem(common::MemOp::ldr))
+        .filter(|m| m.op == Opcode::Mem(MemOp::ldr))
         .then(reg())
         .then_ignore(comma())
         .then_ignore(just(AsmToken::Equals))

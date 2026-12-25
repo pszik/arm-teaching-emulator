@@ -22,6 +22,7 @@ pub mod errors;
 mod execute;
 pub mod memory;
 
+use common::isa::Reg;
 use common::*;
 use cpu::{Cpu, Flags};
 use errors::*;

@@ -11,7 +11,7 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
-use common::{asm_errors::*, *};
+use common::{asm_errors::*, isa::*};
 
 /// An encodable value has a binary representation in ARM32.
 pub trait Encodable {

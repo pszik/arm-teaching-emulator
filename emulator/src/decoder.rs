@@ -14,7 +14,7 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 use crate::{bits::ExtractBits, cpu, errors::*};
-use common::*;
+use common::isa::*;
 
 /// Attempt to decode a 32-bit integer into an ARM instruction.
 pub fn decode(code: u32) -> EmuResult<Instr> {

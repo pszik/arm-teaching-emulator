@@ -29,7 +29,7 @@ use rstest::*;
 // Short names so each table row stays on one line.
 // ---------------------------------------------------------------------------------------------
 
-use common::Reg::*;
+use common::isa::Reg::*;
 
 const SP: Reg = Reg::sp;
 const LR: Reg = Reg::lr;

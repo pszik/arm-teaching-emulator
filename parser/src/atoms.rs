@@ -13,7 +13,7 @@
 
 use crate::{Err, asm_parser, lexer::AsmToken};
 use chumsky::{input::ValueInput, prelude::*};
-use common::*;
+use common::isa::*;
 
 asm_parser!(pub comma -> () {
     just(AsmToken::Comma).ignored()

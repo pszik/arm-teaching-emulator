@@ -16,7 +16,7 @@
 pub mod alu;
 pub mod shifter;
 
-use common::Reg;
+use common::isa::Reg;
 
 /// Container for CPU flag values.
 #[derive(Debug, Copy, Clone, Default)]

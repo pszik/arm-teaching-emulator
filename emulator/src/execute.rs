@@ -16,6 +16,7 @@ use crate::{
     cpu::{alu, shifter},
     memory::Bus,
 };
+use common::isa::*;
 
 impl ArmEmulator {
     fn resolve_operand(&self, op: Operand) -> (u32, bool) {

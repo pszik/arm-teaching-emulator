@@ -13,7 +13,7 @@
 
 use crate::{AsmToken, Err, asm_parser};
 use chumsky::{input::ValueInput, prelude::*};
-use common::{asm_errors::*, *};
+use common::{asm_errors::*, isa::*, *};
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum Opcode {

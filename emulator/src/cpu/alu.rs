@@ -11,7 +11,7 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
-use common::DataAluOp;
+use common::isa::DataAluOp;
 
 /// Encapsulates the return data needed from an ALU operation.
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
