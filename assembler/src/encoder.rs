@@ -180,6 +180,12 @@ impl Encodable for Op {
                 Ok(code)
             }
             Op::Mem { op, rd, addr } => {
+                if let Address::Label(_) = addr {
+                    return Err(AsmErr::EncodingError(String::from(
+                        "cannot encode an unresolved label",
+                    )));
+                }
+
                 let (l, b) = match op {
                     MemOp::ldr => (1, 0),
                     MemOp::ldrb => (1, 1),
@@ -194,7 +200,6 @@ impl Encodable for Op {
                 };
 
                 let p = match addr {
-                    Address::Label(_) => panic!(),
                     Address::Imm {
                         rn: _,
                         offset: _,
@@ -205,11 +210,7 @@ impl Encodable for Op {
                         offset: _,
                         add: _,
                     } => 1,
-                    Address::PostIndex {
-                        rn: _,
-                        offset: _,
-                        add: _,
-                    } => 0,
+                    _ => 0,
                 };
 
                 let w = match addr {
@@ -279,7 +280,10 @@ impl Encodable for Op {
                     .iter()
                     .map(|r| 1u32 << (*r as u32))
                     .reduce(|acc, r| acc | r)
-                    .unwrap_or(0);
+                    .ok_or(AsmErr::EncodingError(String::from(
+                        "block transfer cannot have empty register lists",
+                    )))?;
+
                 let mut code = 0b100;
                 code = (code << 2) | pd;
                 code <<= 1;
@@ -290,6 +294,11 @@ impl Encodable for Op {
                 Ok(code)
             }
             Op::Swi { value } => {
+                if *value > 0xffffff {
+                    return Err(AsmErr::EncodingError(format!(
+                        "value {value} is too large to encode in a SWI"
+                    )));
+                }
                 let mut code = 0b1111;
                 code = (code << 24) | value;
                 Ok(code)

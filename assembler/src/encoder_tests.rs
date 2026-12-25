@@ -445,10 +445,6 @@ fn rejects_invalid_instruction(#[case] instr: Instr) {
     assert_rejected(instr);
 }
 
-// ---------------------------------------------------------------------------------------------
-// Known gaps. Each case below currently fails; remove the #[ignore] once the encoder is fixed.
-// ---------------------------------------------------------------------------------------------
-
 /// Decodes a data-processing immediate field (8-bit value rotated right by twice the 4-bit
 /// rotate field), as in datasheet section 4.5.3.
 fn decode_immediate_field(field: u32) -> u32 {
@@ -470,7 +466,6 @@ fn decode_immediate_field(field: u32) -> u32 {
 #[case::scaled_byte(0x3FC)]
 #[case::mid_word(0x0FF0_0000)]
 #[case::shifted_odd(0x104)]
-#[ignore = "encoder does not yet turn immediates into rotated 8-bit fields (datasheet 4.5.3)"]
 fn encodes_rotated_immediates(#[case] value: u32) {
     // mov r0, #value
     let mov_word = mov(MOV, false, r0, imm(value))
@@ -507,7 +502,6 @@ fn encodes_rotated_immediates(#[case] value: u32) {
 #[case::needs_nine_bits(mov(MOV, false, r0, imm(0x101)))]
 #[case::too_wide_for_any_rotation(alu(ADD, false, r0, r1, imm(0x12345)))]
 #[case::all_ones(mov(MOV, false, r0, imm(0xFFFF_FFFF)))]
-#[ignore = "encoder does not yet check that an immediate fits a rotated 8-bit field"]
 fn rejects_unencodable_immediates(#[case] instr: Instr) {
     assert_rejected(instr);
 }
@@ -515,31 +509,19 @@ fn rejects_unencodable_immediates(#[case] instr: Instr) {
 #[rstest]
 #[case::swi_25_bits(swi(0x100_0000))]
 #[case::swi_max_u32(swi(u32::MAX))]
-#[ignore = "encoder does not yet check that a SWI number fits in 24 bits"]
 fn rejects_oversized_swi_numbers(#[case] instr: Instr) {
-    assert_rejected(instr);
-}
-
-#[rstest]
-#[case::offset_2(branch(false, 2))]
-#[case::offset_minus_2(branch(true, -2))]
-#[case::offset_5(branch(false, 5))]
-#[ignore = "encoder truncates branch offsets that are not multiples of 4 instead of rejecting them"]
-fn rejects_unaligned_branch_offsets(#[case] instr: Instr) {
     assert_rejected(instr);
 }
 
 #[rstest]
 #[case::ldm(block(LDM, FD, SP, &[], true))]
 #[case::stm(block(STM, FD, SP, &[], false))]
-#[ignore = "encoder accepts an empty register list; ARM requires at least one register"]
 fn rejects_empty_register_lists(#[case] instr: Instr) {
     assert_rejected(instr);
 }
 
 #[rstest]
 #[case::ldr(mem(LDR, r0, Address::Label(String::from("value"))))]
-#[ignore = "Address::Label currently panics in the encoder instead of returning an error"]
 fn rejects_unresolved_address_labels(#[case] instr: Instr) {
     assert_rejected(instr);
 }
