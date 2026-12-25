@@ -89,7 +89,7 @@ fn reg(r: Reg) -> Operand {
     Operand::Reg(r)
 }
 fn imm(n: u32) -> Operand {
-    Operand::Imm(n, false)
+    Operand::Imm(n, None)
 }
 fn lsl(r: Reg, n: u8) -> Operand {
     Operand::RegShift(r, Shift::lsl(ShiftSize::Imm(n)))

@@ -162,7 +162,7 @@ fn replace_label(
                 rd: *rd,
                 addr: Address::Imm {
                     rn: Reg::pc,
-                    offset: Operand::Imm(offset, false),
+                    offset: Operand::Imm(offset, None),
                     add,
                 },
             }
@@ -373,7 +373,7 @@ mod tests {
                 s: true,
                 rd: Reg::r0,
                 rn: Reg::r0,
-                op2: Operand::Imm(2, false),
+                op2: Operand::Imm(2, None),
             },
         })
         .with_span((1, 2));

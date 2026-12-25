@@ -20,7 +20,8 @@ use crate::{
 impl ArmEmulator {
     fn resolve_operand(&self, op: Operand) -> (u32, bool) {
         match op {
-            Operand::Imm(n, carry) => (n, carry),
+            Operand::Imm(n, None) => (n, self.cpu.flags.c),
+            Operand::Imm(n, Some(carry)) => (n, carry),
             Operand::Reg(r) => (self.cpu.get_reg(r, 4), self.cpu.flags.c),
             Operand::RegShift(r, sh) => {
                 let base = self.cpu.get_reg(

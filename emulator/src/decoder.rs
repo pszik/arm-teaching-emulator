@@ -130,7 +130,7 @@ fn decode_memory(code: u32) -> EmuResult<Op> {
     let offset = if code.bit(25) == 0 {
         // immediate offset
         let size = code.bits(11, 0);
-        Operand::Imm(size, false)
+        Operand::Imm(size, None)
     } else {
         // shifted register offset
         let rm = Reg::from_bits(code.bits(3, 0));
@@ -232,7 +232,7 @@ fn decode_data_processing(code: u32) -> EmuResult<Op> {
     let s = code.bit(20) == 1;
     let op2 = if code.bit(25) == 1 {
         let (imm, carry) = decode_immediate(code);
-        Operand::Imm(imm, carry)
+        Operand::Imm(imm, Some(carry))
     } else {
         let rm = Reg::from_bits(code.bits(3, 0));
         Operand::RegShift(rm, decode_shift(code))

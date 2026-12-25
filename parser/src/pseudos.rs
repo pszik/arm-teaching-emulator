@@ -54,7 +54,7 @@ asm_parser!(pub mov_neg -> Instr {
         .then(select!{ AsmToken::Number(n) => n })
         .map(|((m, rd), n)| Instr {
             cc: m.cond,
-            op: Op::DataMov { op: DataMovOp::mvn, s: m.s, rd, op2: Operand::Imm(n, false)}
+            op: Op::DataMov { op: DataMovOp::mvn, s: m.s, rd, op2: Operand::Imm(n, None)}
         })
 });
 
@@ -68,6 +68,6 @@ asm_parser!(pub cmp_neg -> Instr {
         .then(select!{ AsmToken::Number(n) => n })
         .map(|((m, rn), n)| Instr {
             cc: m.cond,
-            op: Op::DataCmp { op: DataCmpOp::cmn, rn, op2: Operand::Imm(n, false)}
+            op: Op::DataCmp { op: DataCmpOp::cmn, rn, op2: Operand::Imm(n, None)}
         })
 });

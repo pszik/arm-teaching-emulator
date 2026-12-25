@@ -37,7 +37,7 @@ fn test_parse_program_1() {
             s: false,
             rd: Reg::r0,
             rn: Reg::r0,
-            op2: Operand::Imm(5, false),
+            op2: Operand::Imm(5, None),
         },
     };
     let instr2 = Instr {
@@ -64,7 +64,7 @@ fn test_parse_program_1() {
         op: Op::DataCmp {
             op: DataCmpOp::cmp,
             rn: Reg::fp,
-            op2: Operand::Imm(0, false),
+            op2: Operand::Imm(0, None),
         },
     };
     let instr5 = Instr {
@@ -110,22 +110,22 @@ ldr r0, [r1], #4
 fn test_parse_program_2() {
     let addr1 = Address::Imm {
         rn: Reg::r1,
-        offset: Operand::Imm(0, false),
+        offset: Operand::Imm(0, None),
         add: true,
     };
     let addr2 = Address::Imm {
         rn: Reg::r1,
-        offset: Operand::Imm(4, false),
+        offset: Operand::Imm(4, None),
         add: true,
     };
     let addr3 = Address::PreIndex {
         rn: Reg::r1,
-        offset: Operand::Imm(4, false),
+        offset: Operand::Imm(4, None),
         add: true,
     };
     let addr4 = Address::PostIndex {
         rn: Reg::r1,
-        offset: Operand::Imm(4, false),
+        offset: Operand::Imm(4, None),
         add: true,
     };
 

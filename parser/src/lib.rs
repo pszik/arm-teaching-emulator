@@ -260,7 +260,7 @@ mod tests {
                 s: false,
                 rd: Reg::r0,
                 rn: Reg::r1,
-                op2: Operand::Imm(5, false),
+                op2: Operand::Imm(5, None),
             },
         };
         match result {
