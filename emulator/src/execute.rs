@@ -281,28 +281,6 @@ impl ArmEmulator {
         Ok(())
     }
 
-    fn memory_wrapped_add(&self, lhs: u32, rhs: u32) -> EmuResult<u32> {
-        let (sum, overflow) = lhs.overflowing_add(rhs);
-        if overflow || sum >= self.memory.memsize() {
-            return Err(EmuError::AddrOutOfRange {
-                addr: sum,
-                memsize: self.memory.memsize(),
-            });
-        }
-        Ok(sum)
-    }
-
-    fn memory_wrapped_sub(&self, lhs: u32, rhs: u32) -> EmuResult<u32> {
-        let (diff, overflow) = lhs.overflowing_sub(rhs);
-        if overflow || diff >= self.memory.memsize() {
-            return Err(EmuError::AddrOutOfRange {
-                addr: diff,
-                memsize: self.memory.memsize(),
-            });
-        }
-        Ok(diff)
-    }
-
     fn execute_block_op(
         &mut self,
         op: BlockOp,
@@ -333,45 +311,44 @@ impl ArmEmulator {
         for r in reg_list {
             match (op, mode) {
                 (BlockOp::ldm, BlockMode::ed) => {
-                    addr = self.memory_wrapped_add(addr, 4)?;
+                    (addr, _) = addr.overflowing_add(4);
                     let val = self.memory.read_word(addr)?;
                     self.cpu.set_reg(r, val);
                 }
                 (BlockOp::ldm, BlockMode::fd) => {
                     let val = self.memory.read_word(addr)?;
-                    addr = self.memory_wrapped_add(addr, 4)?;
+                    (addr, _) = addr.overflowing_add(4);
                     self.cpu.set_reg(r, val);
                 }
                 (BlockOp::ldm, BlockMode::ea) => {
-                    addr = self.memory_wrapped_sub(addr, 4)?;
-                    addr -= 4;
+                    (addr, _) = addr.overflowing_sub(4);
                     let val = self.memory.read_word(addr)?;
                     self.cpu.set_reg(r, val);
                 }
                 (BlockOp::ldm, BlockMode::fa) => {
                     let val = self.memory.read_word(addr)?;
-                    addr = self.memory_wrapped_sub(addr, 4)?;
+                    (addr, _) = addr.overflowing_sub(4);
                     self.cpu.set_reg(r, val);
                 }
                 (BlockOp::stm, BlockMode::fa) => {
                     let val = self.cpu.get_reg(r, 8);
-                    addr = self.memory_wrapped_add(addr, 4)?;
+                    (addr, _) = addr.overflowing_add(4);
                     self.memory.write_word(addr, val)?;
                 }
                 (BlockOp::stm, BlockMode::ea) => {
                     let val = self.cpu.get_reg(r, 8);
                     self.memory.write_word(addr, val)?;
-                    addr = self.memory_wrapped_add(addr, 4)?;
+                    (addr, _) = addr.overflowing_add(4);
                 }
                 (BlockOp::stm, BlockMode::fd) => {
                     let val = self.cpu.get_reg(r, 8);
-                    addr = self.memory_wrapped_sub(addr, 4)?;
+                    (addr, _) = addr.overflowing_sub(4);
                     self.memory.write_word(addr, val)?;
                 }
                 (BlockOp::stm, BlockMode::ed) => {
                     let val = self.cpu.get_reg(r, 8);
                     self.memory.write_word(addr, val)?;
-                    addr = self.memory_wrapped_sub(addr, 4)?;
+                    (addr, _) = addr.overflowing_sub(4);
                 }
             }
 
