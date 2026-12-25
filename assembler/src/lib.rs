@@ -28,6 +28,18 @@ struct LayoutData {
     byte_map: ByteMap,
 }
 
+#[inline]
+fn advance_address(current_address: u32, step: u32, memsize: u32) -> SpannedAsmResult<u32> {
+    let (addr, overflow) = current_address.overflowing_add(step);
+    if overflow || addr > memsize {
+        return Err(Spanned {
+            span: (0, 0),
+            inner: AsmErr::ProgramTooLarge,
+        });
+    }
+    Ok(addr)
+}
+
 fn compute_layout(
     parsed_items: Vec<Spanned<ParsedItem>>,
     memsize: u32,
@@ -37,7 +49,6 @@ fn compute_layout(
     let mut items = Vec::new();
 
     let mut current_address: u32 = 0;
-    let mut overflow: bool;
     for item in parsed_items {
         items.push((current_address, item.clone()));
         match item.inner {
@@ -51,41 +62,20 @@ fn compute_layout(
                 symbols.insert(lbl, current_address);
             }
             ParsedItem::Instr(_) => {
-                (current_address, overflow) = current_address.overflowing_add(4);
-                if overflow || current_address > memsize {
-                    return Err(vec![Spanned {
-                        span: (0, 0),
-                        inner: AsmErr::ProgramTooLarge,
-                    }]);
-                }
+                current_address =
+                    advance_address(current_address, 4, memsize).map_err(|e| vec![e])?;
             }
             ParsedItem::Directive(Directive::Defb(bytes)) => {
-                (current_address, overflow) = current_address.overflowing_add(bytes.len() as u32);
-                if overflow || current_address > memsize {
-                    return Err(vec![Spanned {
-                        span: (0, 0),
-                        inner: AsmErr::ProgramTooLarge,
-                    }]);
-                }
+                current_address = advance_address(current_address, bytes.len() as u32, memsize)
+                    .map_err(|e| vec![e])?;
             }
             ParsedItem::Directive(Directive::Defw(words)) => {
-                (current_address, overflow) =
-                    current_address.overflowing_add((words.len() * 4) as u32);
-                if overflow || current_address > memsize {
-                    return Err(vec![Spanned {
-                        span: (0, 0),
-                        inner: AsmErr::ProgramTooLarge,
-                    }]);
-                }
+                current_address = advance_address(current_address, words.len() as u32 * 4, memsize)
+                    .map_err(|e| vec![e])?;
             }
             ParsedItem::Directive(Directive::Defs(n)) => {
-                (current_address, overflow) = current_address.overflowing_add(n);
-                if overflow || current_address > memsize {
-                    return Err(vec![Spanned {
-                        span: (0, 0),
-                        inner: AsmErr::ProgramTooLarge,
-                    }]);
-                }
+                current_address =
+                    advance_address(current_address, n, memsize).map_err(|e| vec![e])?;
             }
             ParsedItem::Directive(Directive::Origin(addr)) => {
                 current_address = addr;
@@ -98,13 +88,8 @@ fn compute_layout(
             }
             ParsedItem::Directive(Directive::Align) => {
                 while !current_address.is_multiple_of(4) {
-                    (current_address, overflow) = current_address.overflowing_add(1);
-                    if overflow || current_address > memsize {
-                        return Err(vec![Spanned {
-                            span: (0, 0),
-                            inner: AsmErr::ProgramTooLarge,
-                        }]);
-                    }
+                    current_address =
+                        advance_address(current_address, 1, memsize).map_err(|e| vec![e])?;
                 }
             }
             ParsedItem::PseudoInstr(PseudoInstr {
@@ -112,13 +97,8 @@ fn compute_layout(
                 op: PseudoOp::Nop,
             }) => (),
             ParsedItem::PseudoInstr(_) => {
-                (current_address, overflow) = current_address.overflowing_add(4);
-                if overflow || current_address > memsize {
-                    return Err(vec![Spanned {
-                        span: (0, 0),
-                        inner: AsmErr::ProgramTooLarge,
-                    }]);
-                }
+                current_address =
+                    advance_address(current_address, 4, memsize).map_err(|e| vec![e])?;
             }
             _ => (),
         }
