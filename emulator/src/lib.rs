@@ -36,13 +36,13 @@ pub enum EmuState {
     /// Executing a program
     Running,
     /// Execution paused by the user
-    Paused,
+    Paused { prev: Box<EmuState> },
     /// Execution paused while awaiting user input
-    AwaitingInput,
+    AwaitingInput { prev: Box<EmuState> },
     /// Execution paused while awaiting integer output
-    AwaitingNumOutput(i32),
+    AwaitingNumOutput { n: i32, prev: Box<EmuState> },
     /// Execution paused while awaiting string output
-    AwaitingStrOutput(String),
+    AwaitingStrOutput { s: String, prev: Box<EmuState> },
     /// Not running, execution finished
     Terminated,
 }
@@ -159,17 +159,19 @@ impl ArmEmulator {
     /// Set the emulator's state to [Paused](EmuState::Paused).
     pub fn pause(&mut self) {
         if self.state != EmuState::Halted && self.state != EmuState::Terminated {
-            self.state = EmuState::Paused;
+            self.state = EmuState::Paused {
+                prev: Box::new(self.state.clone()),
+            };
         }
     }
 
     /// If this emulator is paused or awaiting IO, set its state to [Running](EmuState::Running).
     pub fn resume(&mut self) {
-        match self.state {
-            EmuState::Paused
-            | EmuState::AwaitingInput
-            | EmuState::AwaitingNumOutput(_)
-            | EmuState::AwaitingStrOutput(_) => self.state = EmuState::Running,
+        match &self.state {
+            EmuState::Paused { prev }
+            | EmuState::AwaitingInput { prev }
+            | EmuState::AwaitingNumOutput { n: _, prev }
+            | EmuState::AwaitingStrOutput { s: _, prev } => self.state = *prev.clone(),
             _ => (),
         }
     }
@@ -182,19 +184,18 @@ impl ArmEmulator {
     /// If this emulator is [awaiting input](EmuState::AwaitingInput), write the given value into R0 and
     /// set the state to [Running](EmuState::Running);
     pub fn provide_input(&mut self, c: char) {
-        if self.state != EmuState::AwaitingInput {
-            return;
+        if let EmuState::AwaitingInput { prev } = &self.state {
+            self.cpu.set_reg(Reg::r0, c as u32);
+            self.state = *prev.clone();
         }
-        self.cpu.set_reg(Reg::r0, c as u32);
-        self.state = EmuState::Running;
     }
 
     /// Runs a single fetch-decode-execute cycle.
     ///
     /// Emulator can only be stepped if it is in the [Running](EmuState::Running) state.
-    pub fn step(&mut self) -> EmuResult<EmuState> {
+    pub fn step(&mut self) -> EmuResult<&EmuState> {
         if self.state != EmuState::Running {
-            return Ok(self.state.clone());
+            return Ok(&self.state);
         }
 
         // fetch
@@ -214,18 +215,16 @@ impl ArmEmulator {
             }
             Ok(state) => {
                 self.state = state.clone();
-                Ok(state)
+                Ok(&self.state)
             }
         }
     }
 
-    pub fn cycle(&mut self, steps: u8) -> EmuResult<EmuState> {
-        for _ in 0..steps {
-            if self.state != EmuState::Running {
-                break;
-            }
+    /// Run the emulator until the program needs to wait for input, or the program terminates.
+    pub fn run(&mut self) -> EmuResult<()> {
+        while let EmuState::Running = self.state {
             self.step()?;
         }
-        Ok(self.state.clone())
+        Ok(())
     }
 }

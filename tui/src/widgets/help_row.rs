@@ -30,7 +30,7 @@ impl Widget for &HelpRow {
         Self: Sized,
     {
         let help_text = match self.state {
-            EmuState::AwaitingInput => "<awaiting terminal input>",
+            EmuState::AwaitingInput { prev: _ } => "<awaiting terminal input>",
             EmuState::Terminated => "[R]eset | [Tab] focus | [\u{2191}\u{2193}] scroll | [q]uit",
             _ => "[s]tep | [r]un | [h]alt | [Tab] focus | [\u{2191}\u{2193}] scroll | [q]uit",
         };

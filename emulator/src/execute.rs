@@ -79,9 +79,9 @@ impl ArmEmulator {
     ///
     /// The instruction's condition code is checked and if it is not met, execution is skipped.
     /// Otherwise, the instruction is executed and the emulator state is updated appropriately.
-    pub(super) fn execute(&mut self, instr: Instr) -> EmuResult<EmuState> {
+    pub(super) fn execute(&mut self, instr: Instr) -> EmuResult<&EmuState> {
         if !self.is_cond_met(instr.cc) {
-            return Ok(EmuState::Running);
+            return Ok(&self.state);
         }
 
         match instr.op {
@@ -99,10 +99,12 @@ impl ArmEmulator {
                 write_back,
             } => self.execute_block_op(op, mode, rn, reg_list, write_back)?,
             Op::Branch { link, target } => self.execute_branch_op(target, link)?,
-            Op::Swi { value } => return self.execute_swi(value),
+            Op::Swi { value } => {
+                self.state = self.execute_swi(value)?;
+            }
         }
 
-        Ok(EmuState::Running)
+        Ok(&self.state)
     }
 
     fn execute_alu_op(&mut self, op: DataAluOp, s: bool, rd: Reg, rn: Reg, op2: Operand) {
@@ -383,9 +385,14 @@ impl ArmEmulator {
         match code {
             0 => {
                 let c = self.cpu.get_reg(Reg::r0, 0) as u8 as char;
-                Ok(EmuState::AwaitingStrOutput(c.to_string()))
+                Ok(EmuState::AwaitingStrOutput {
+                    s: c.to_string(),
+                    prev: Box::new(self.state.clone()),
+                })
             }
-            1 => Ok(EmuState::AwaitingInput),
+            1 => Ok(EmuState::AwaitingInput {
+                prev: Box::new(self.state.clone()),
+            }),
             2 => Ok(EmuState::Terminated),
             3 => {
                 let mut buf = Vec::new();
@@ -402,12 +409,18 @@ impl ArmEmulator {
                     Err(_) => Err(EmuError::InvalidParams {
                         reason: String::from("bytes did not form a valid utf-8 string"),
                     }),
-                    Ok(s) => Ok(EmuState::AwaitingStrOutput(s)),
+                    Ok(s) => Ok(EmuState::AwaitingStrOutput {
+                        s,
+                        prev: Box::new(self.state.clone()),
+                    }),
                 }
             }
             4 => {
                 let n = self.cpu.get_reg(Reg::r0, 0);
-                Ok(EmuState::AwaitingNumOutput(n as i32))
+                Ok(EmuState::AwaitingNumOutput {
+                    n: n as i32,
+                    prev: Box::new(self.state.clone()),
+                })
             }
             _ => Err(EmuError::InvalidSwi { code }),
         }
