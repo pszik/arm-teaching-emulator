@@ -103,9 +103,31 @@ impl UnarmedApp {
             state: AppState::default(),
         }
     }
+
     pub fn run(&mut self, terminal: &mut DefaultTerminal) -> std::io::Result<()> {
         self.running = true;
         while self.running {
+            // app lifecycle
+            match self.emulator.state() {
+                EmuState::Running => {
+                    if let Err(err) = self.emulator.step() {
+                        let pc = self.emulator.snapshot().registers[15];
+                        let msg = format!("\n{pc:08x}: {err}");
+                        self.state.terminal_buffer.push_str(&msg);
+                    }
+                }
+                EmuState::AwaitingNumOutput { n, prev: _ } => {
+                    self.state.terminal_buffer.push_str(&n.to_string());
+                    self.emulator.resume();
+                }
+                EmuState::AwaitingStrOutput { s, prev: _ } => {
+                    self.state.terminal_buffer.push_str(s);
+                    self.emulator.resume();
+                }
+                _ => (),
+            }
+
+            // update view
             self.handle_events()?;
             terminal.draw(|frame| self.draw(frame))?;
         }
@@ -114,7 +136,7 @@ impl UnarmedApp {
     }
 
     fn handle_events(&mut self) -> std::io::Result<()> {
-        if event::poll(Duration::from_micros(33333 /* approx 30fps */))?
+        if event::poll(Duration::from_nanos(16_666_667 /* approx 60fps */))?
             && let Event::Key(ke) = event::read()?
         {
             self.handle_key_event(ke);
@@ -124,6 +146,11 @@ impl UnarmedApp {
     }
 
     fn handle_key_event(&mut self, event: KeyEvent) {
+        if let EmuState::AwaitingInput { prev: _ } = self.emulator.state() {
+            self.handle_key_event_awaiting_input(event);
+            return;
+        }
+
         match event.code {
             KeyCode::Char('q') => {
                 self.running = false;
@@ -168,7 +195,57 @@ impl UnarmedApp {
                 }
                 _ => (),
             },
+            _ => match self.emulator.state() {
+                EmuState::Halted => self.handle_key_event_halted(event),
+                EmuState::Paused { prev: _ } => self.handle_key_event_paused(event),
+                _ => (),
+            },
+        }
+    }
+
+    fn handle_key_event_halted(&mut self, event: KeyEvent) {
+        match event.code {
+            KeyCode::Char('r') => self.emulator.start(),
+            KeyCode::Char('s') => {
+                self.emulator.start();
+                match self.emulator.step() {
+                    Ok(_) => self.emulator.pause(),
+                    Err(err) => {
+                        let pc = self.emulator.snapshot().registers[15];
+                        let msg = format!("\n{pc:08x}: {err}");
+                        self.state.terminal_buffer.push_str(&msg);
+                        self.emulator.halt();
+                    }
+                }
+            }
+            KeyCode::Char('p') => self.emulator.pause(),
             _ => (),
+        }
+    }
+
+    fn handle_key_event_paused(&mut self, event: KeyEvent) {
+        match event.code {
+            KeyCode::Char('r') => self.emulator.resume(),
+            KeyCode::Char('s') => match self.emulator.step() {
+                Ok(_) => self.emulator.pause(),
+                Err(err) => {
+                    let pc = self.emulator.snapshot().registers[15];
+                    let msg = format!("\n{pc:08x}: {err}");
+                    self.state.terminal_buffer.push_str(&msg);
+                    self.emulator.halt();
+                }
+            },
+            _ => (),
+        }
+    }
+
+    fn handle_key_event_awaiting_input(&mut self, event: KeyEvent) {
+        if let Some(c) = event.code.as_char() {
+            self.state.terminal_buffer.push(c);
+            self.emulator.resume();
+        } else if let KeyCode::Enter = event.code {
+            self.state.terminal_buffer.push('\n');
+            self.emulator.resume();
         }
     }
 

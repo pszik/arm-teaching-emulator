@@ -27,8 +27,10 @@ impl Widget for &HelpView {
     where
         Self: Sized,
     {
-        Paragraph::new("[r]un | [s]tep | [Tab] change focus | [\u{2191}\u{2193}] scroll | [q]uit")
-            .alignment(HorizontalAlignment::Center)
-            .render(area, buf);
+        Paragraph::new(
+            "[r]un | [s]tep | [Tab] change focus | [\u{2191}\u{2193}] scroll | [h]alt | [q]uit",
+        )
+        .alignment(HorizontalAlignment::Center)
+        .render(area, buf);
     }
 }
