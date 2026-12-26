@@ -11,6 +11,7 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
+mod help_view;
 mod memory_view;
 mod register_view;
 mod source_view;
@@ -43,7 +44,7 @@ fn display_state(state: &EmuState) -> &str {
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 enum FocusTarget {
     Cpu,
-    Code,
+    Source,
     Memory,
     Terminal,
 }
@@ -51,8 +52,8 @@ enum FocusTarget {
 impl FocusTarget {
     fn next(&self) -> FocusTarget {
         match self {
-            FocusTarget::Cpu => FocusTarget::Code,
-            FocusTarget::Code => FocusTarget::Memory,
+            FocusTarget::Cpu => FocusTarget::Source,
+            FocusTarget::Source => FocusTarget::Memory,
             FocusTarget::Memory => FocusTarget::Terminal,
             FocusTarget::Terminal => FocusTarget::Cpu,
         }
@@ -61,8 +62,8 @@ impl FocusTarget {
     fn prev(&self) -> FocusTarget {
         match self {
             FocusTarget::Cpu => FocusTarget::Terminal,
-            FocusTarget::Code => FocusTarget::Cpu,
-            FocusTarget::Memory => FocusTarget::Code,
+            FocusTarget::Source => FocusTarget::Cpu,
+            FocusTarget::Memory => FocusTarget::Source,
             FocusTarget::Terminal => FocusTarget::Memory,
         }
     }
@@ -128,7 +129,7 @@ impl UnarmedApp {
                 self.running = false;
             }
             KeyCode::Char('1') => {
-                self.state.focus_target = FocusTarget::Code;
+                self.state.focus_target = FocusTarget::Source;
             }
             KeyCode::Char('2') => {
                 self.state.focus_target = FocusTarget::Memory;
@@ -144,7 +145,7 @@ impl UnarmedApp {
                 }
             }
             KeyCode::Up => match self.state.focus_target {
-                FocusTarget::Code => {
+                FocusTarget::Source => {
                     self.state.source_scroll = self.state.source_scroll.saturating_sub(1);
                 }
                 FocusTarget::Memory => {
@@ -156,7 +157,7 @@ impl UnarmedApp {
                 _ => (),
             },
             KeyCode::Down => match self.state.focus_target {
-                FocusTarget::Code => {
+                FocusTarget::Source => {
                     self.state.source_scroll = self.state.source_scroll.saturating_add(1);
                 }
                 FocusTarget::Memory => {
@@ -181,7 +182,7 @@ impl Widget for &UnarmedApp {
         let snapshot = self.emulator.snapshot();
 
         // configure layout
-        let outer_title = format!(" UNARMEd [{}]", display_state(self.emulator.state()));
+        let outer_title = format!(" UNARMEd [{}] ", display_state(self.emulator.state()));
         let outer_border = Block::bordered()
             .title(outer_title)
             .title_alignment(Alignment::Center)
@@ -200,7 +201,7 @@ impl Widget for &UnarmedApp {
         register_view::widget(snapshot.registers, snapshot.flags).render(cpu_sourcemem[0], buf);
 
         source_view::widget(
-            self.state.focus_target == FocusTarget::Code,
+            self.state.focus_target == FocusTarget::Source,
             snapshot.program_text,
             self.state.source_scroll,
         )
@@ -220,6 +221,8 @@ impl Widget for &UnarmedApp {
             &self.state.terminal_buffer,
         )
         .render(data_terminal_rows[1], buf, &mut terminal_scroll_state);
+
+        help_view::widget().render(main_layout[1], buf);
 
         outer_border.render(area, buf);
     }
