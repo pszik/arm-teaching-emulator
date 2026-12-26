@@ -276,6 +276,10 @@ fn resolve_pseudos(parsed_items: Vec<Spanned<ParsedItem>>) -> Vec<Spanned<Parsed
 
                 constant_pool.push(Spanned {
                     span: (0, 0),
+                    inner: ParsedItem::Directive(Directive::Align),
+                });
+                constant_pool.push(Spanned {
+                    span: (0, 0),
                     inner: ParsedItem::Label(label.clone()),
                 });
                 constant_pool.push(Spanned {
@@ -298,6 +302,10 @@ fn resolve_pseudos(parsed_items: Vec<Spanned<ParsedItem>>) -> Vec<Spanned<Parsed
                 let const_label = format!("__const_{next_const_idx}");
                 next_const_idx += 1;
 
+                constant_pool.push(Spanned {
+                    span: (0, 0),
+                    inner: ParsedItem::Directive(Directive::Align),
+                });
                 constant_pool.push(Spanned {
                     span: (0, 0),
                     inner: ParsedItem::Label(const_label.clone()),
