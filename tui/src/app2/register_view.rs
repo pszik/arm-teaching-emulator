@@ -15,7 +15,7 @@ use emulator::cpu::Flags;
 use ratatui::{
     style::Stylize,
     text::{Line, Span},
-    widgets::{Block, Paragraph, Widget},
+    widgets::{Block, Padding, Paragraph, Widget},
 };
 
 pub struct RegisterView<'a> {
@@ -58,6 +58,7 @@ impl<'a> Widget for &RegisterView<'a> {
             };
             register_values.push(row);
         }
+        register_values.push(Line::from(""));
         register_values.push(Line::from(vec![
             Span::from(" N Z C V ").bold(),
             Span::from(format!(
@@ -66,7 +67,12 @@ impl<'a> Widget for &RegisterView<'a> {
             )),
         ]));
 
-        let block = Block::bordered().title(" CPU ");
+        let block = Block::bordered().title(" CPU ").padding(Padding {
+            top: 1,
+            bottom: 1,
+            left: 1,
+            right: 1,
+        });
         Paragraph::new(register_values)
             .block(block)
             .render(area, buf);

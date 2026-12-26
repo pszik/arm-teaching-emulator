@@ -15,16 +15,21 @@ use emulator::memory::Memory;
 use ratatui::{
     layout::Constraint,
     style::Style,
-    widgets::{Block, Row, Scrollbar, ScrollbarState, StatefulWidget, Table, TableState, Widget},
+    symbols::border,
+    widgets::{
+        Block, Padding, Row, Scrollbar, ScrollbarState, StatefulWidget, Table, TableState, Widget,
+    },
 };
 
 pub struct MemoryView<'a> {
+    focus: bool,
     memory: &'a Memory,
     scroll_position: u32,
 }
 
-pub fn widget<'a>(memory: &'a Memory, scroll_position: u32) -> MemoryView<'a> {
+pub fn widget<'a>(focus: bool, memory: &'a Memory, scroll_position: u32) -> MemoryView<'a> {
     MemoryView {
+        focus,
         memory,
         scroll_position,
     }
@@ -75,7 +80,26 @@ impl<'a> Widget for &MemoryView<'a> {
             Constraint::Fill(2),
             Constraint::Fill(2),
         ];
-        let block = Block::bordered().title(" Memory ");
+
+        let block = Block::bordered()
+            .title(" [2] Memory ")
+            .padding(Padding {
+                top: 0,
+                bottom: 0,
+                left: 1,
+                right: 1,
+            })
+            .border_style(if self.focus {
+                Style::default().bold()
+            } else {
+                Style::default()
+            })
+            .border_set(if self.focus {
+                border::THICK
+            } else {
+                border::PLAIN
+            });
+
         let table = Table::new(rows, table_constraints)
             .header(Row::new(vec!["Address", "Bytes", "ASCII"]).style(Style::new().bold()))
             .block(block);
