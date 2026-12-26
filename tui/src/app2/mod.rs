@@ -17,7 +17,7 @@ mod terminal_view;
 
 use std::time::Duration;
 
-use crossterm::event::{self, Event, KeyCode, KeyEvent};
+use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyModifiers};
 use emulator::{ArmEmulator, EmuState};
 use ratatui::{
     DefaultTerminal, Frame,
@@ -67,6 +67,8 @@ impl FocusTarget {
 
 pub struct AppState {
     focus_target: FocusTarget,
+    memory_scroll: u32,
+    terminal_scroll: u32,
     terminal_buffer: String,
 }
 
@@ -74,6 +76,8 @@ impl Default for AppState {
     fn default() -> Self {
         AppState {
             focus_target: FocusTarget::Terminal,
+            memory_scroll: 0,
+            terminal_scroll: 0,
             terminal_buffer: String::new(),
         }
     }
@@ -119,6 +123,40 @@ impl UnarmedApp {
             KeyCode::Char('q') => {
                 self.running = false;
             }
+            KeyCode::Char('1') => {
+                self.state.focus_target = FocusTarget::Code;
+            }
+            KeyCode::Char('2') => {
+                self.state.focus_target = FocusTarget::Memory;
+            }
+            KeyCode::Char('3') => {
+                self.state.focus_target = FocusTarget::Terminal;
+            }
+            KeyCode::Tab => {
+                if event.modifiers.contains(KeyModifiers::SHIFT) {
+                    self.state.focus_target = self.state.focus_target.prev();
+                } else {
+                    self.state.focus_target = self.state.focus_target.next();
+                }
+            }
+            KeyCode::Up => match self.state.focus_target {
+                FocusTarget::Memory => {
+                    self.state.memory_scroll = self.state.memory_scroll.saturating_sub(1)
+                }
+                FocusTarget::Terminal => {
+                    self.state.terminal_scroll = self.state.memory_scroll.saturating_sub(1)
+                }
+                _ => (),
+            },
+            KeyCode::Down => match self.state.focus_target {
+                FocusTarget::Memory => {
+                    self.state.memory_scroll = self.state.memory_scroll.saturating_add(1)
+                }
+                FocusTarget::Terminal => {
+                    self.state.terminal_scroll = self.state.memory_scroll.saturating_add(1)
+                }
+                _ => (),
+            },
             _ => (),
         }
     }
@@ -134,11 +172,11 @@ impl Widget for &UnarmedApp {
 
         // configure layout
         let outer_border = Block::bordered().title(" UNARMEd ");
-        let main_layout = Layout::vertical([Constraint::Min(32), Constraint::Length(1)])
+        let main_layout = Layout::vertical([Constraint::Min(30), Constraint::Length(1)])
             .split(outer_border.inner(area));
         let data_terminal_rows =
-            Layout::vertical([Constraint::Min(22), Constraint::Length(10)]).split(main_layout[0]);
-        let cpu_sourcemem = Layout::horizontal([Constraint::Min(21), Constraint::Fill(1)])
+            Layout::vertical([Constraint::Min(22), Constraint::Length(8)]).split(main_layout[0]);
+        let cpu_sourcemem = Layout::horizontal([Constraint::Length(21), Constraint::Fill(1)])
             .split(data_terminal_rows[0]);
         let source_memory =
             Layout::vertical([Constraint::Percentage(50), Constraint::Percentage(50)])
@@ -146,15 +184,20 @@ impl Widget for &UnarmedApp {
 
         register_view::widget(snapshot.registers, snapshot.flags).render(cpu_sourcemem[0], buf);
 
-        memory_view::widget(snapshot.memory, 0).render(source_memory[1], buf);
+        memory_view::widget(
+            self.state.focus_target == FocusTarget::Memory,
+            snapshot.memory,
+            self.state.memory_scroll,
+        )
+        .render(source_memory[1], buf);
 
         let mut terminal_scroll_state =
             ScrollbarState::new(self.state.terminal_buffer.lines().count());
-        terminal_view::widget(&self.state.terminal_buffer).render(
-            data_terminal_rows[1],
-            buf,
-            &mut terminal_scroll_state,
-        );
+        terminal_view::widget(
+            self.state.focus_target == FocusTarget::Terminal,
+            &self.state.terminal_buffer,
+        )
+        .render(data_terminal_rows[1], buf, &mut terminal_scroll_state);
 
         outer_border.render(area, buf);
     }

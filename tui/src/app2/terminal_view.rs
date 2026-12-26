@@ -12,16 +12,19 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 use ratatui::{
+    style::Style,
+    symbols::border,
     text::Line,
     widgets::{Block, Paragraph, Scrollbar, ScrollbarState, StatefulWidget, Widget, Wrap},
 };
 
 pub struct TerminalView<'a> {
+    focus: bool,
     buffer: &'a str,
 }
 
-pub fn widget<'a>(buffer: &'a str) -> TerminalView<'a> {
-    TerminalView { buffer }
+pub fn widget<'a>(focus: bool, buffer: &'a str) -> TerminalView<'a> {
+    TerminalView { focus, buffer }
 }
 
 impl<'a> StatefulWidget for &TerminalView<'a> {
@@ -34,7 +37,19 @@ impl<'a> StatefulWidget for &TerminalView<'a> {
         state: &mut Self::State,
     ) {
         let content: Vec<Line> = self.buffer.lines().map(Line::from).collect();
-        let block = Block::bordered().title(" Terminal ");
+        let block = Block::bordered()
+            .title(" [3] Terminal ")
+            .border_style(if self.focus {
+                Style::default().bold()
+            } else {
+                Style::default()
+            })
+            .border_set(if self.focus {
+                border::THICK
+            } else {
+                border::PLAIN
+            });
+
         Paragraph::new(content)
             .block(block)
             .scroll((state.get_position() as u16, 0))
