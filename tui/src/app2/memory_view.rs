@@ -16,9 +16,7 @@ use ratatui::{
     layout::Constraint,
     style::Style,
     symbols::border,
-    widgets::{
-        Block, Padding, Row, Scrollbar, ScrollbarState, StatefulWidget, Table, TableState, Widget,
-    },
+    widgets::{Block, Padding, Row, Scrollbar, ScrollbarState, StatefulWidget, Table, Widget},
 };
 
 pub struct MemoryView<'a> {
@@ -40,28 +38,31 @@ impl<'a> Widget for &MemoryView<'a> {
     where
         Self: Sized,
     {
-        let total_rows = self.memory.memsize() / 8;
         let final_row_length = self.memory.memsize() % 8;
-        let viewable_rows = area.height as u32 - 1;
+        let total_rows = if final_row_length == 0 {
+            self.memory.memsize() / 8
+        } else {
+            self.memory.memsize() / 8 + 1
+        };
+        let viewable_rows = area.height as u32 - 3;
         let (start, end) = if self.scroll_position < viewable_rows {
             (0, viewable_rows)
-        } else if self.scroll_position >= total_rows - 3 {
+        } else if self.scroll_position >= total_rows - viewable_rows {
             (total_rows - viewable_rows, total_rows)
         } else {
             (
-                self.scroll_position - (viewable_rows - 3),
-                self.scroll_position + 2,
+                self.scroll_position - viewable_rows + 1,
+                self.scroll_position + 1,
             )
         };
 
-        let rows: Vec<Row<'_>> = (start..=end)
+        let rows: Vec<Row<'_>> = (start..end)
             .map(|i| {
                 let addr = i as usize * 8;
 
                 let bytes = self.memory.bytes();
-                let byte_string = format!(
-                    "{:02x} {:02x} {:02x} {:02x} {:02x} {:02x} {:02x} {:02x} ",
-                    bytes[addr + 0],
+                let byte_arr = [
+                    bytes[addr],
                     bytes[addr + 1],
                     bytes[addr + 2],
                     bytes[addr + 3],
@@ -69,9 +70,23 @@ impl<'a> Widget for &MemoryView<'a> {
                     bytes[addr + 5],
                     bytes[addr + 6],
                     bytes[addr + 7],
-                );
+                ];
+                let byte_string = byte_arr
+                    .iter()
+                    .map(|b| format!("{b:02x}"))
+                    .collect::<Vec<String>>()
+                    .join(" ");
+                let ascii_string = byte_arr
+                    .iter()
+                    .map(|b| match b {
+                        32..127 => *b as char,
+                        _ => '.',
+                    })
+                    .map(String::from)
+                    .collect::<Vec<String>>()
+                    .join(" ");
 
-                Row::new(vec![format!("{addr:08x}"), byte_string])
+                Row::new(vec![format!("{addr:08x}"), byte_string, ascii_string])
             })
             .collect();
 
@@ -103,8 +118,7 @@ impl<'a> Widget for &MemoryView<'a> {
         let table = Table::new(rows, table_constraints)
             .header(Row::new(vec!["Address", "Bytes", "ASCII"]).style(Style::new().bold()))
             .block(block);
-        let mut table_state = TableState::new().with_offset(self.scroll_position as usize);
-        StatefulWidget::render(&table, area, buf, &mut table_state);
+        Widget::render(&table, area, buf);
 
         let scrollbar = Scrollbar::new(ratatui::widgets::ScrollbarOrientation::VerticalRight);
         let mut scrollbar_state =

@@ -37,7 +37,7 @@ impl<'a> Widget for &RegisterView<'a> {
             let row = match i {
                 11 => Line::from(vec![
                     Span::from(String::from("R11 (FP) ")).bold(),
-                    Span::from(format!("{:08x}", self.registers[13])),
+                    Span::from(format!("{:08x}", self.registers[11])),
                 ]),
                 13 => Line::from(vec![
                     Span::from(String::from("R13 (SP) ")).bold(),

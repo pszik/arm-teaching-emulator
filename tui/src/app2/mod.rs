@@ -21,7 +21,9 @@ use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyModifiers};
 use emulator::{ArmEmulator, EmuState};
 use ratatui::{
     DefaultTerminal, Frame,
-    layout::{Constraint, Layout},
+    layout::{Alignment, Constraint, Layout},
+    style::Style,
+    symbols::border,
     widgets::{Block, ScrollbarState, StatefulWidget, Widget},
 };
 
@@ -108,11 +110,10 @@ impl UnarmedApp {
     }
 
     fn handle_events(&mut self) -> std::io::Result<()> {
-        if event::poll(Duration::from_micros(33333 /* approx 30fps */))? {
-            match event::read()? {
-                Event::Key(ke) => self.handle_key_event(ke),
-                _ => (),
-            }
+        if event::poll(Duration::from_micros(33333 /* approx 30fps */))?
+            && let Event::Key(ke) = event::read()?
+        {
+            self.handle_key_event(ke);
         }
 
         Ok(())
@@ -171,11 +172,16 @@ impl Widget for &UnarmedApp {
         let snapshot = self.emulator.snapshot();
 
         // configure layout
-        let outer_border = Block::bordered().title(" UNARMEd ");
+        let outer_title = format!(" UNARMEd [{}]", display_state(self.emulator.state()));
+        let outer_border = Block::bordered()
+            .title(outer_title)
+            .title_alignment(Alignment::Center)
+            .border_style(Style::default().bold())
+            .border_set(border::THICK);
         let main_layout = Layout::vertical([Constraint::Min(30), Constraint::Length(1)])
             .split(outer_border.inner(area));
         let data_terminal_rows =
-            Layout::vertical([Constraint::Min(22), Constraint::Length(8)]).split(main_layout[0]);
+            Layout::vertical([Constraint::Min(22), Constraint::Length(10)]).split(main_layout[0]);
         let cpu_sourcemem = Layout::horizontal([Constraint::Length(21), Constraint::Fill(1)])
             .split(data_terminal_rows[0]);
         let source_memory =
