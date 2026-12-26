@@ -194,7 +194,9 @@ impl ArmEmulator {
     ///
     /// Emulator can only be stepped if it is in the [Running](EmuState::Running) state.
     pub fn step(&mut self) -> EmuResult<&EmuState> {
-        if self.state != EmuState::Running {
+        if !(matches!(self.state, EmuState::Running)
+            || matches!(self.state, EmuState::Paused { prev: _ }))
+        {
             return Ok(&self.state);
         }
 
