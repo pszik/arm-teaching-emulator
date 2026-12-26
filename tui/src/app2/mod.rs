@@ -11,14 +11,18 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
+mod memory_view;
 mod register_view;
 mod terminal_view;
 
-use emulator::{ArmEmulator, EmuState, Snapshot};
+use std::time::Duration;
+
+use crossterm::event::{self, Event, KeyCode, KeyEvent};
+use emulator::{ArmEmulator, EmuState};
 use ratatui::{
     DefaultTerminal, Frame,
     layout::{Constraint, Layout},
-    widgets::{ScrollbarState, StatefulWidget, Widget},
+    widgets::{Block, ScrollbarState, StatefulWidget, Widget},
 };
 
 fn display_state(state: &EmuState) -> &str {
@@ -61,23 +65,37 @@ impl FocusTarget {
     }
 }
 
-pub struct AppState<'a> {
+pub struct AppState {
     focus_target: FocusTarget,
-    snapshot: Snapshot<'a>,
     terminal_buffer: String,
 }
 
-pub struct UnarmedApp<'a> {
-    emulator: ArmEmulator,
-    running: bool,
-    state: AppState<'a>,
+impl Default for AppState {
+    fn default() -> Self {
+        AppState {
+            focus_target: FocusTarget::Terminal,
+            terminal_buffer: String::new(),
+        }
+    }
 }
 
-impl<'a> UnarmedApp<'a> {
-    pub fn run(&'a mut self, terminal: &mut DefaultTerminal) -> std::io::Result<()> {
-        while self.running {
-            self.state.snapshot = self.emulator.snapshot();
+pub struct UnarmedApp {
+    emulator: ArmEmulator,
+    running: bool,
+    state: AppState,
+}
 
+impl UnarmedApp {
+    pub fn new(emulator: ArmEmulator) -> UnarmedApp {
+        UnarmedApp {
+            emulator,
+            running: false,
+            state: AppState::default(),
+        }
+    }
+    pub fn run(&mut self, terminal: &mut DefaultTerminal) -> std::io::Result<()> {
+        self.running = true;
+        while self.running {
             self.handle_events()?;
             terminal.draw(|frame| self.draw(frame))?;
         }
@@ -85,8 +103,24 @@ impl<'a> UnarmedApp<'a> {
         Ok(())
     }
 
-    fn handle_events(&self) -> std::io::Result<()> {
-        todo!()
+    fn handle_events(&mut self) -> std::io::Result<()> {
+        if event::poll(Duration::from_micros(33333 /* approx 30fps */))? {
+            match event::read()? {
+                Event::Key(ke) => self.handle_key_event(ke),
+                _ => (),
+            }
+        }
+
+        Ok(())
+    }
+
+    fn handle_key_event(&mut self, event: KeyEvent) {
+        match event.code {
+            KeyCode::Char('q') => {
+                self.running = false;
+            }
+            _ => (),
+        }
     }
 
     fn draw(&self, frame: &mut Frame) {
@@ -94,11 +128,14 @@ impl<'a> UnarmedApp<'a> {
     }
 }
 
-impl<'a> Widget for &UnarmedApp<'a> {
+impl Widget for &UnarmedApp {
     fn render(self, area: ratatui::prelude::Rect, buf: &mut ratatui::prelude::Buffer) {
+        let snapshot = self.emulator.snapshot();
+
         // configure layout
-        let main_layout =
-            Layout::vertical([Constraint::Min(32), Constraint::Length(1)]).split(area);
+        let outer_border = Block::bordered().title(" UNARMEd ");
+        let main_layout = Layout::vertical([Constraint::Min(32), Constraint::Length(1)])
+            .split(outer_border.inner(area));
         let data_terminal_rows =
             Layout::vertical([Constraint::Min(22), Constraint::Length(10)]).split(main_layout[0]);
         let cpu_sourcemem = Layout::horizontal([Constraint::Min(21), Constraint::Fill(1)])
@@ -107,8 +144,9 @@ impl<'a> Widget for &UnarmedApp<'a> {
             Layout::vertical([Constraint::Percentage(50), Constraint::Percentage(50)])
                 .split(cpu_sourcemem[1]);
 
-        register_view::widget(self.state.snapshot.registers, self.state.snapshot.flags)
-            .render(cpu_sourcemem[0], buf);
+        register_view::widget(snapshot.registers, snapshot.flags).render(cpu_sourcemem[0], buf);
+
+        memory_view::widget(snapshot.memory, 0).render(source_memory[1], buf);
 
         let mut terminal_scroll_state =
             ScrollbarState::new(self.state.terminal_buffer.lines().count());
@@ -117,5 +155,7 @@ impl<'a> Widget for &UnarmedApp<'a> {
             buf,
             &mut terminal_scroll_state,
         );
+
+        outer_border.render(area, buf);
     }
 }

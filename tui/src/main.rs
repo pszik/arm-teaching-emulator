@@ -127,5 +127,5 @@ fn main() -> std::io::Result<()> {
         exit(1);
     }
 
-    ratatui::run(|terminal| UnarmedApp::new(emulator).run(terminal))
+    ratatui::run(|terminal| app2::UnarmedApp::new(emulator).run(terminal))
 }
