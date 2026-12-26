@@ -12,8 +12,6 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 mod app;
-mod app2;
-mod widgets;
 
 use app::UnarmedApp;
 use clap::Parser;
@@ -127,5 +125,5 @@ fn main() -> std::io::Result<()> {
         exit(1);
     }
 
-    ratatui::run(|terminal| app2::UnarmedApp::new(emulator).run(terminal))
+    ratatui::run(|terminal| UnarmedApp::new(emulator).run(terminal))
 }
