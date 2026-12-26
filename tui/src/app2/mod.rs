@@ -13,6 +13,7 @@
 
 mod memory_view;
 mod register_view;
+mod source_view;
 mod terminal_view;
 
 use std::time::Duration;
@@ -69,6 +70,7 @@ impl FocusTarget {
 
 pub struct AppState {
     focus_target: FocusTarget,
+    source_scroll: u32,
     memory_scroll: u32,
     terminal_scroll: u32,
     terminal_buffer: String,
@@ -78,6 +80,7 @@ impl Default for AppState {
     fn default() -> Self {
         AppState {
             focus_target: FocusTarget::Terminal,
+            source_scroll: 0,
             memory_scroll: 0,
             terminal_scroll: 0,
             terminal_buffer: String::new(),
@@ -141,6 +144,9 @@ impl UnarmedApp {
                 }
             }
             KeyCode::Up => match self.state.focus_target {
+                FocusTarget::Code => {
+                    self.state.source_scroll = self.state.source_scroll.saturating_sub(1);
+                }
                 FocusTarget::Memory => {
                     self.state.memory_scroll = self.state.memory_scroll.saturating_sub(1)
                 }
@@ -150,6 +156,9 @@ impl UnarmedApp {
                 _ => (),
             },
             KeyCode::Down => match self.state.focus_target {
+                FocusTarget::Code => {
+                    self.state.source_scroll = self.state.source_scroll.saturating_add(1);
+                }
                 FocusTarget::Memory => {
                     self.state.memory_scroll = self.state.memory_scroll.saturating_add(1)
                 }
@@ -189,6 +198,13 @@ impl Widget for &UnarmedApp {
                 .split(cpu_sourcemem[1]);
 
         register_view::widget(snapshot.registers, snapshot.flags).render(cpu_sourcemem[0], buf);
+
+        source_view::widget(
+            self.state.focus_target == FocusTarget::Code,
+            snapshot.program_text,
+            self.state.source_scroll,
+        )
+        .render(source_memory[0], buf);
 
         memory_view::widget(
             self.state.focus_target == FocusTarget::Memory,
