@@ -12,12 +12,13 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 mod register_view;
+mod terminal_view;
 
 use emulator::{ArmEmulator, EmuState, Snapshot};
 use ratatui::{
     DefaultTerminal, Frame,
     layout::{Constraint, Layout},
-    widgets::Widget,
+    widgets::{ScrollbarState, StatefulWidget, Widget},
 };
 
 fn display_state(state: &EmuState) -> &str {
@@ -63,6 +64,7 @@ impl FocusTarget {
 pub struct AppState<'a> {
     focus_target: FocusTarget,
     snapshot: Snapshot<'a>,
+    terminal_buffer: String,
 }
 
 pub struct UnarmedApp<'a> {
@@ -107,5 +109,13 @@ impl<'a> Widget for &UnarmedApp<'a> {
 
         register_view::widget(self.state.snapshot.registers, self.state.snapshot.flags)
             .render(cpu_sourcemem[0], buf);
+
+        let mut terminal_scroll_state =
+            ScrollbarState::new(self.state.terminal_buffer.lines().count());
+        terminal_view::widget(&self.state.terminal_buffer).render(
+            data_terminal_rows[1],
+            buf,
+            &mut terminal_scroll_state,
+        );
     }
 }
