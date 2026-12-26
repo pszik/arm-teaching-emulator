@@ -11,6 +11,8 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
+mod register_view;
+
 use emulator::{ArmEmulator, EmuState, Snapshot};
 use ratatui::{
     DefaultTerminal, Frame,
@@ -102,5 +104,8 @@ impl<'a> Widget for &UnarmedApp<'a> {
         let source_memory =
             Layout::vertical([Constraint::Percentage(50), Constraint::Percentage(50)])
                 .split(cpu_sourcemem[1]);
+
+        register_view::widget(self.state.snapshot.registers, self.state.snapshot.flags)
+            .render(cpu_sourcemem[0], buf);
     }
 }
