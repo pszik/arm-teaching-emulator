@@ -16,11 +16,12 @@ mod app;
 use app::UnarmedApp;
 use clap::Parser;
 use emulator::ArmEmulator;
+use regex::Regex;
 use std::process::exit;
 
 #[derive(Parser, Debug)]
 struct Args {
-    /// Amount of memory to allocate (e.g. 10k = 10KB, 1g = 1GB).
+    /// Amount of memory to allocate (e.g. 10k = 10kB, 1G = 1GB).
     ///
     /// Specified as a number of digits followed by k for KB, m for MB, or g for GB:
     ///
@@ -30,11 +31,17 @@ struct Args {
     ///
     /// The maximum addressable memory in 32 bits is 4GB, so the requested memory
     /// is capped at this value.
-    #[arg(short, long, default_value_t = String::from("4m"))]
+    #[arg(short, long, default_value_t = String::from("4M"))]
     memsize: String,
+
+    /// Approximate clock speed of the emulated CPU (e.g. 1kHz, 5MHz).
+    #[arg(short, long, default_value_t = String::from("33MHz"))]
+    clock_speed: String,
+
     /// If set, assemble the source file but don't run the emulator
     #[arg(long)]
     check: bool,
+
     /// Path of assembly file to run
     asm_file: String,
 }
@@ -44,27 +51,24 @@ const MB: u32 = 1024 * KB;
 const GB: u32 = 1024 * MB;
 
 fn parse_memsize(arg: &str) -> Option<u32> {
-    if arg.is_empty() {
+    let pattern = Regex::new(r"(\d+)([kMG])").ok()?;
+    let groups = pattern.captures(arg)?;
+
+    let size = groups.get(1)?.as_str().parse::<u32>().ok()?;
+    if size == 0 {
         return None;
     }
 
-    let digits = arg.get(..arg.len() - 1)?.parse::<u32>().ok()?;
-    if digits == 0 {
-        return None;
-    }
-
-    let suffix = match arg.get(arg.len() - 1..)? {
-        "k" | "K" => KB,
-        "m" | "M" => MB,
-        "g" | "G" => GB,
-        _ => {
-            return None;
-        }
+    let unit = match groups.get(2)?.as_str() {
+        "k" => KB,
+        "M" => MB,
+        "G" => GB,
+        _ => unreachable!(),
     };
 
-    let (size, carry) = digits.carrying_mul(suffix, 0);
+    let (memsize, carry) = size.carrying_mul(unit, 0);
     if carry == 0 {
-        Some(size)
+        Some(memsize)
     } else {
         Some(u32::MAX)
     }
@@ -77,8 +81,8 @@ mod parse_memsize_tests {
 
     #[rstest]
     #[case("1k", 1024)]
-    #[case("1m", 1_048_576)]
-    #[case("1g", 1_073_741_824)]
+    #[case("1M", 1_048_576)]
+    #[case("1G", 1_073_741_824)]
     fn test_parse_memsize(#[case] input: &str, #[case] expected: u32) {
         let actual = parse_memsize(input).expect("parse should succeed");
         assert_eq!(expected, actual);
@@ -94,11 +98,47 @@ mod parse_memsize_tests {
     }
 }
 
+fn parse_clock_speed(arg: &str) -> Option<u64> {
+    let pattern = Regex::new(r"(\d+)([kM]?)Hz").ok()?;
+    let groups = pattern.captures(arg)?;
+
+    let n = groups.get(1)?.as_str().parse::<u64>().ok()?;
+    let magnitute = match groups.get(2)?.as_str() {
+        "" => 1,
+        "k" => 1000,
+        "M" => 1000000,
+        _ => unreachable!(),
+    };
+
+    let f = n * magnitute;
+    Some(1_000_000_000u64 / f)
+}
+
+#[cfg(test)]
+mod parse_clock_speed_tests {
+    use super::*;
+    use rstest::*;
+
+    #[rstest]
+    #[case("1500Hz", 666_666)]
+    #[case("5kHz", 200_000)]
+    #[case("33MHz", 30)]
+    fn test_parse_clock_speed(#[case] input: &str, #[case] expected: u64) {
+        let actual = parse_clock_speed(input);
+        assert_eq!(Some(expected), actual);
+    }
+}
+
 fn main() -> std::io::Result<()> {
     let args = Args::parse();
 
     let Some(memsize) = parse_memsize(&args.memsize) else {
         println!("'{}' is not a valid memory size", args.memsize);
+        exit(1);
+    };
+
+    let Some(clock_speed) = parse_clock_speed(&args.clock_speed) else {
+        println!("'{}' is not a valid clock speed", args.clock_speed);
         exit(1);
     };
 
@@ -125,5 +165,5 @@ fn main() -> std::io::Result<()> {
         exit(1);
     }
 
-    ratatui::run(|terminal| UnarmedApp::new(emulator).run(terminal))
+    ratatui::run(|terminal| UnarmedApp::new(emulator, clock_speed).run(terminal))
 }

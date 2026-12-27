@@ -93,14 +93,16 @@ pub struct UnarmedApp {
     emulator: ArmEmulator,
     running: bool,
     state: AppState,
+    clock_speed_nanos: u64,
 }
 
 impl UnarmedApp {
-    pub fn new(emulator: ArmEmulator) -> UnarmedApp {
+    pub fn new(emulator: ArmEmulator, clock_speed_nanos: u64) -> UnarmedApp {
         UnarmedApp {
             emulator,
             running: false,
             state: AppState::default(),
+            clock_speed_nanos,
         }
     }
 
@@ -142,7 +144,7 @@ impl UnarmedApp {
     }
 
     fn handle_events(&mut self) -> std::io::Result<()> {
-        if event::poll(Duration::from_nanos(16_666_667 /* approx 60fps */))?
+        if event::poll(Duration::from_nanos(self.clock_speed_nanos))?
             && let Event::Key(ke) = event::read()?
         {
             self.handle_key_event(ke);
