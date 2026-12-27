@@ -129,6 +129,12 @@ impl UnarmedApp {
 
             // update view
             self.handle_events()?;
+
+            let snapshot = self.emulator.snapshot();
+            let pc = snapshot.registers[15];
+            if let Some(line) = snapshot.byte_map.line(pc) {
+                self.state.source_scroll = line;
+            }
             terminal.draw(|frame| self.draw(frame))?;
         }
 
