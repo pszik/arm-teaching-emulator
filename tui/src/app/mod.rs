@@ -23,10 +23,10 @@ use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyModifiers};
 use emulator::{ArmEmulator, EmuState};
 use ratatui::{
     DefaultTerminal, Frame,
-    layout::{Alignment, Constraint, Layout},
+    layout::{Alignment, Constraint, HorizontalAlignment, Layout},
     style::Style,
     symbols::border,
-    widgets::{Block, ScrollbarState, StatefulWidget, Widget},
+    widgets::{Block, Paragraph, ScrollbarState, StatefulWidget, Widget},
 };
 
 fn display_state(state: &EmuState) -> &str {
@@ -276,6 +276,14 @@ impl UnarmedApp {
 
 impl Widget for &UnarmedApp {
     fn render(self, area: ratatui::prelude::Rect, buf: &mut ratatui::prelude::Buffer) {
+        if area.width < 80 || area.height < 36 {
+            Paragraph::new("UNARMEd needs terminal to be at least 80x36")
+                .block(Block::bordered().title(" UNARMEd "))
+                .alignment(HorizontalAlignment::Center)
+                .render(area, buf);
+            return;
+        }
+
         let snapshot = self.emulator.snapshot();
 
         // configure layout
@@ -289,7 +297,7 @@ impl Widget for &UnarmedApp {
             .split(outer_border.inner(area));
         let data_terminal_rows =
             Layout::vertical([Constraint::Min(22), Constraint::Length(10)]).split(main_layout[0]);
-        let cpu_sourcemem = Layout::horizontal([Constraint::Length(21), Constraint::Fill(1)])
+        let cpu_sourcemem = Layout::horizontal([Constraint::Length(21), Constraint::Min(50)])
             .split(data_terminal_rows[0]);
         let source_memory =
             Layout::vertical([Constraint::Percentage(50), Constraint::Percentage(50)])
