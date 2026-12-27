@@ -1,6 +1,28 @@
 //! This crate implements the core of the teaching emulator. It provides
 //! the algorithms and data structures necessary to read an ARM32 binary file
 //! and execute it.
+//!
+//! The emulator uses a state machine interally to control its runtime. It has
+//! several states decsribed in the [EmuState] enum, and a number of actions
+//! implemented as methods. The transition table below shows how the emulator
+//! moves between different states.
+//!
+//! | State | Action | New state |
+//! |-------|--------|-----------|
+//! |Halted|`run`|Running|
+//! |Halted|`step`|Paused|
+//! |Running|`pause`|Paused|
+//! |Paused|`step`|Paused|
+//! |Paused|`run`|Running|
+//! |Running|program requests IO|Awaiting IO (Running)|
+//! |Awaiting IO (Running)|IO performed|Running|
+//! |Running|program requests IO|Awaiting IO (Paused)|
+//! |Awaiting IO (Paused)|IO performed|Running|
+//! |Running|`halt`|Terminated|
+//! |Paused|`halt`|Terminated|
+//! |Awaiting IO|`halt`|Terminated|
+//! |Terminated|`reset`|Halted|
+//!
 
 // This file is part of arm-teaching-emulator.
 //
@@ -36,7 +58,7 @@ pub enum EmuState {
     /// Executing a program
     Running,
     /// Execution paused by the user
-    Paused { prev: Box<EmuState> },
+    Paused,
     /// Execution paused while awaiting user input
     AwaitingInput { prev: Box<EmuState> },
     /// Execution paused while awaiting integer output
@@ -149,44 +171,41 @@ impl ArmEmulator {
         self.state = EmuState::Halted;
     }
 
-    /// If this emulator is [Halted](EmuState::Halted), start it running.
-    pub fn start(&mut self) {
-        if self.state == EmuState::Halted {
+    /// If the emulator is halted or paused, set its state to running.
+    pub fn run(&mut self) {
+        if matches!(self.state, EmuState::Halted) || matches!(self.state, EmuState::Paused) {
             self.state = EmuState::Running;
         }
     }
 
-    /// Set the emulator's state to [Paused](EmuState::Paused).
+    /// If the emaultor is running, pause it.
     pub fn pause(&mut self) {
-        if self.state != EmuState::Halted && self.state != EmuState::Terminated {
-            self.state = EmuState::Paused {
-                prev: Box::new(self.state.clone()),
-            };
+        if matches!(self.state, EmuState::Running) {
+            self.state = EmuState::Paused;
         }
     }
 
-    /// If this emulator is paused or awaiting IO, set its state to [Running](EmuState::Running).
     pub fn resume(&mut self) {
-        match &self.state {
-            EmuState::Paused { prev }
-            | EmuState::AwaitingInput { prev }
-            | EmuState::AwaitingNumOutput { n: _, prev }
-            | EmuState::AwaitingStrOutput { s: _, prev } => self.state = *prev.clone(),
-            _ => (),
+        if let EmuState::AwaitingNumOutput { n: _, prev } = &self.state {
+            self.state = *prev.clone();
+        } else if let EmuState::AwaitingStrOutput { s: _, prev } = &self.state {
+            self.state = *prev.clone();
         }
     }
 
-    /// Immediately temrinate the running program.
-    pub fn halt(&mut self) {
-        self.state = EmuState::Terminated;
-    }
-
-    /// If this emulator is [awaiting input](EmuState::AwaitingInput), write the given value into R0 and
-    /// set the state to [Running](EmuState::Running);
+    /// If the emulator is waiting on input, write the input to R0 and revert to the state
+    /// before the input was requested.
     pub fn provide_input(&mut self, c: char) {
         if let EmuState::AwaitingInput { prev } = &self.state {
-            self.cpu.set_reg(Reg::r0, c as u32);
+            self.cpu.registers[0] = c as u32;
             self.state = *prev.clone();
+        }
+    }
+
+    /// Terminate the emulator.
+    pub fn halt(&mut self) {
+        if !matches!(self.state, EmuState::Halted) {
+            self.state = EmuState::Terminated;
         }
     }
 
@@ -194,12 +213,6 @@ impl ArmEmulator {
     ///
     /// Emulator can only be stepped if it is in the [Running](EmuState::Running) state.
     pub fn step(&mut self) -> EmuResult<&EmuState> {
-        if !(matches!(self.state, EmuState::Running)
-            || matches!(self.state, EmuState::Paused { prev: _ }))
-        {
-            return Ok(&self.state);
-        }
-
         // fetch
         let addr = self.cpu.get_reg(Reg::pc, 0);
         if !addr.is_multiple_of(4) {
@@ -220,13 +233,5 @@ impl ArmEmulator {
                 Ok(&self.state)
             }
         }
-    }
-
-    /// Run the emulator until the program needs to wait for input, or the program terminates.
-    pub fn run(&mut self) -> EmuResult<()> {
-        while let EmuState::Running = self.state {
-            self.step()?;
-        }
-        Ok(())
     }
 }
