@@ -14,7 +14,6 @@ The assembly syntax is inspired by [KoMoDo](https://brej.org/kmd/), except that 
 ## Usage
 
 ```
-```
 unarmed [OPTIONS] <ASM_FILE>
 
 Arguments:
