@@ -33,7 +33,7 @@ fn display_state(state: &EmuState) -> &str {
     match state {
         EmuState::Halted => "Halted",
         EmuState::Running => "Running",
-        EmuState::Paused { prev: _ } => "Paused",
+        EmuState::Paused => "Paused",
         EmuState::AwaitingInput { prev: _ }
         | EmuState::AwaitingNumOutput { n: _, prev: _ }
         | EmuState::AwaitingStrOutput { s: _, prev: _ } => "Awaiting I/O",
@@ -203,7 +203,7 @@ impl UnarmedApp {
             },
             _ => match self.emulator.state() {
                 EmuState::Halted => self.handle_key_event_halted(event),
-                EmuState::Paused { prev: _ } => self.handle_key_event_paused(event),
+                EmuState::Paused => self.handle_key_event_paused(event),
                 _ => (),
             },
         }
@@ -211,19 +211,16 @@ impl UnarmedApp {
 
     fn handle_key_event_halted(&mut self, event: KeyEvent) {
         match event.code {
-            KeyCode::Char('r') => self.emulator.start(),
-            KeyCode::Char('s') => {
-                self.emulator.start();
-                match self.emulator.step() {
-                    Ok(_) => self.emulator.pause(),
-                    Err(err) => {
-                        let pc = self.emulator.snapshot().registers[15];
-                        let msg = format!("\n{pc:08x}: {err}");
-                        self.state.terminal_buffer.push_str(&msg);
-                        self.emulator.halt();
-                    }
+            KeyCode::Char('r') => self.emulator.run(),
+            KeyCode::Char('s') => match self.emulator.step() {
+                Ok(_) => self.emulator.pause(),
+                Err(err) => {
+                    let pc = self.emulator.snapshot().registers[15];
+                    let msg = format!("\n{pc:08x}: {err}");
+                    self.state.terminal_buffer.push_str(&msg);
+                    self.emulator.halt();
                 }
-            }
+            },
             KeyCode::Char('p') => self.emulator.pause(),
             _ => (),
         }
@@ -231,7 +228,7 @@ impl UnarmedApp {
 
     fn handle_key_event_paused(&mut self, event: KeyEvent) {
         match event.code {
-            KeyCode::Char('r') => self.emulator.resume(),
+            KeyCode::Char('r') => self.emulator.run(),
             KeyCode::Char('s') => match self.emulator.step() {
                 Ok(_) => self.emulator.pause(),
                 Err(err) => {
@@ -248,10 +245,10 @@ impl UnarmedApp {
     fn handle_key_event_awaiting_input(&mut self, event: KeyEvent) {
         if let Some(c) = event.code.as_char() {
             self.state.terminal_buffer.push(c);
-            self.emulator.resume();
+            self.emulator.provide_input(c);
         } else if let KeyCode::Enter = event.code {
             self.state.terminal_buffer.push('\n');
-            self.emulator.resume();
+            self.emulator.provide_input('\n');
         }
     }
 
