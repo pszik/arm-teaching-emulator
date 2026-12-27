@@ -203,7 +203,9 @@ impl UnarmedApp {
             },
             _ => match self.emulator.state() {
                 EmuState::Halted => self.handle_key_event_halted(event),
+                EmuState::Running => self.handle_key_event_running(event),
                 EmuState::Paused => self.handle_key_event_paused(event),
+                EmuState::Terminated => self.handle_key_event_terminated(event),
                 _ => (),
             },
         }
@@ -226,6 +228,14 @@ impl UnarmedApp {
         }
     }
 
+    fn handle_key_event_running(&mut self, event: KeyEvent) {
+        match event.code {
+            KeyCode::Char('p') => self.emulator.pause(),
+            KeyCode::Char('h') => self.emulator.halt(),
+            _ => (),
+        }
+    }
+
     fn handle_key_event_paused(&mut self, event: KeyEvent) {
         match event.code {
             KeyCode::Char('r') => self.emulator.run(),
@@ -238,6 +248,7 @@ impl UnarmedApp {
                     self.emulator.halt();
                 }
             },
+            KeyCode::Char('h') => self.emulator.halt(),
             _ => (),
         }
     }
@@ -249,6 +260,12 @@ impl UnarmedApp {
         } else if let KeyCode::Enter = event.code {
             self.state.terminal_buffer.push('\n');
             self.emulator.provide_input('\n');
+        }
+    }
+
+    fn handle_key_event_terminated(&mut self, event: KeyEvent) {
+        if let KeyCode::Char('R') = event.code {
+            self.emulator.reset();
         }
     }
 
