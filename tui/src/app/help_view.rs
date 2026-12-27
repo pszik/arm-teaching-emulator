@@ -11,26 +11,46 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
+use emulator::EmuState;
 use ratatui::{
     layout::HorizontalAlignment,
     widgets::{Paragraph, Widget},
 };
 
-pub struct HelpView {}
-
-pub fn widget() -> HelpView {
-    HelpView {}
+pub struct HelpView<'a> {
+    emu_state: &'a EmuState,
 }
 
-impl Widget for &HelpView {
+pub fn widget<'a>(emu_state: &'a EmuState) -> HelpView<'a> {
+    HelpView { emu_state }
+}
+
+impl<'a> Widget for &HelpView<'a> {
     fn render(self, area: ratatui::prelude::Rect, buf: &mut ratatui::prelude::Buffer)
     where
         Self: Sized,
     {
-        Paragraph::new(
-            "[r]un | [s]tep | [Tab] change focus | [\u{2191}\u{2193}] scroll | [h]alt | [q]uit",
-        )
-        .alignment(HorizontalAlignment::Center)
-        .render(area, buf);
+        let text = match self.emu_state {
+            EmuState::Halted => {
+                "[r]un | [s]tep | [Tab] change focus | [\u{2191}\u{2193}] scroll | [q]uit"
+            }
+            EmuState::Running => {
+                "[p]ause | [Tab] change focus | [\u{2191}\u{2193}] scroll | [h]alt | [q]uit"
+            }
+            EmuState::Paused => {
+                "[r]esume | [s]tep | [Tab] change focus | [\u{2191}\u{2193}] scroll | [q]uit"
+            }
+            EmuState::AwaitingInput { prev: _ } => "<awaiting terminal input>",
+            EmuState::AwaitingNumOutput { n: _, prev: _ }
+            | EmuState::AwaitingStrOutput { s: _, prev: _ } => {
+                "[Tab] change focus | [\u{2191}\u{2193}] scroll | [h]alt | [q]uit"
+            }
+            EmuState::Terminated => {
+                "[R]eset | [Tab] change focus | [\u{2191}\u{2193}] scroll | [q]uit"
+            }
+        };
+        Paragraph::new(text)
+            .alignment(HorizontalAlignment::Center)
+            .render(area, buf);
     }
 }

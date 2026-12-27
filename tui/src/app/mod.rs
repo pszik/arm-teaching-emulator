@@ -302,7 +302,7 @@ impl Widget for &UnarmedApp {
         )
         .render(data_terminal_rows[1], buf, &mut terminal_scroll_state);
 
-        help_view::widget().render(main_layout[1], buf);
+        help_view::widget(self.emulator.state()).render(main_layout[1], buf);
 
         outer_border.render(area, buf);
     }
