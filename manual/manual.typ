@@ -1,4 +1,7 @@
 #import "@local/typst-uon:0.3.0": *;
+#import "@preview/keyle:0.4.0"
+
+#let kbd = keyle.config(theme: "radix")
 
 #show: uon-project.with(
   title: "UNARMEd Manual 0.1.0",
@@ -38,24 +41,73 @@ accepts the following command line options:
 
 By default, the emulator will run with 4MB of memory and a clock speed of 33MHz.
 
+== Assembling a program
+When `unarmed` is called it first tries to assemble the provided program. If there are
+any assembly errors, these are printed to the terminal and the emulator terminates. Otherwise,
+the assembled program is loaded and displayed.
+
 == Using the emulator
 The emulator is displayed in the terminal. The terminal window must be sized at least 80x32,
-or an error message will show. The emulator screen is divided into four panes:
+or an error message will show. The emulator screen is divided into four panes (see @fig:emulator-window):
 
-+ the *CPU* pane shows the current values of the 16 registers and four status flags;
-+ the *Source* pane shows the source text of the assembled program, and indicates which line
+- the *CPU* pane shows the current values of the 16 registers and four status flags;
+- the *Source* pane shows the source text of the assembled program, and indicates which line
   the current value of the program counter corresponds to;
-+ the *Memory* pane shows the values of all bytes in memory; and
-+ the *Terminal* pane is used for input and output with the running program.
+- the *Memory* pane shows the values of all bytes in memory; and
+- the *Terminal* pane is used for input and output with the running program.
 
-You can focus on one pane at a time, which lets you interact with it. The TAB key cycles
-through the panes in order, or you can press the number shown next to the pane's name
-to focus it directly.
+#figure(
+  caption: "Emulator window",
+  placement: auto,
+  alt: "A screenshot of the UNARMEd window showing a loaded program",
+  image("emulator-window.png"),
+) <fig:emulator-window>
+
+The line at the bottom of the emulator shows the keyboard controls for the current state.
+The following controls are common to all states:
+
+- #kbd("1")#kbd("2")#kbd("3") will focus on the specified pane;
+- #kbd("Tab") cycles focus between the different panes;
+- #kbd("up")#kbd("down") scroll the panes; and
+- #kbd("q") will immediately quit the emulator.
+
+=== Halted state
+The emulator is *Halted* when an assembly program is loaded and ready to run. The following
+controls are available:
+
+- #kbd("r") will run the program until it is paused, it needs to wait for input, or it terminates;
+- #kbd("s") will 'step' forward by one instruction and then pause; and
+- #kbd("h") will halt the program.
+
+=== Running state
+The emulator is *Running* while it is executing a program. There are two controls available:
+
+- #kbd("p") will pause the emulator, and
+- #kbd("h") will halt the program.
+
+=== Paused state
+A *Paused* emulator has been stopped part way through running a program. There are three controls:
+
+- #kbd("r") will run the program until it is paused, it needs to wait for input, or it terminates;
+- #kbd("s") will 'step' forward by one instruction and then pause; and
+- #kbd("h") will halt the program.
+
+=== Awaiting Input state
+If the running program requests input via `SWI 0` (see later), it pauses until input is provided.
+The next key to be pressed will be echoed to the terminal and written to `R0`. The emulator will then
+return to whatever state it was in before.
+
+=== Terminated state
+If the user halts the program or it terminates via `SWI 2` the emulator is *Terminated*. There is only
+one control here:
+
+- #kbd("R") will clear the terminal and reset the registers, flags, and memory ready to run the
+  program again from the beginning.
 
 = ARM32 assembly
-
 The assembly syntax is essentially the same as the standard `armasm` syntax. There
-are a few directives unique to this emulator, which are described below.
+are a few directives unique to this emulator, which are described below. All assembly code
+is case insensitive except for the names of labels and any text inside string literals.
 
 == Flags
 The CPU has four *flags* that can be used for condition execution. The flags track
@@ -179,10 +231,10 @@ mnemonic to set the flags based on the result.
     `MVN Rd, Op2`, `Rd = !Op2`,
     midrule(),
     // test
-    `CMP Rn, Op2`, [Set flags based on `Rd - Op2`],
-    `CMN Rn, Op2`, [Set flags based on `Rd + Op2`],
-    `TST Rn, Op2`, [Set flags based on `Rd & Op2`],
-    `TEQ Rn, Op2`, [Set flags based on `Rd ^ Op2`],
+    `CMP Rn, Op2`, [Set flags based on `Rn - Op2`],
+    `CMN Rn, Op2`, [Set flags based on `Rn + Op2`],
+    `TST Rn, Op2`, [Set flags based on `Rn & Op2`],
+    `TEQ Rn, Op2`, [Set flags based on `Rn ^ Op2`],
     midrule(),
     // multiply
     `MUL Rd, Rm, Rs`, `Rd = Rm * Rs`,
@@ -251,12 +303,12 @@ operations available.
     table.header([*Mnemonic*], [*Meaning*]),
     midrule(),
     // instructions
-    `STMFD Rd, reglist`, [Write register values sequentially to memory starting at `Rd`],
-    `STMFD Rd!, reglist`, [As above, but update the value of `Rd` after each write],
-    `PUSH reglist`, [Shorthand for `STMFD SP!, reglist`],
-    `LDMFD Rd, reglist`, [Read register values sequentially from memory starting at `Rd`],
-    `LDMFD Rd!, reglist`, [As above, but update the value of `Rd` after each read],
-    `POP reglist`, [Shorthand for `LDMFD SP!, reglist`],
+    `STMFD Rd, {Rlist}`, [Write register values sequentially to memory starting at `Rd`],
+    `STMFD Rd!, {Rlist}`, [As above, but update the value of `Rd` after each write],
+    `PUSH {Rlist}`, [Shorthand for `STMFD SP!, {Rlist}`],
+    `LDMFD Rd, {Rlist}`, [Read register values sequentially from memory starting at `Rd`],
+    `LDMFD Rd!, {Rlist}`, [As above, but update the value of `Rd` after each read],
+    `POP {Rlist}`, [Shorthand for `LDMFD SP!, {Rlist}`],
     bottomrule(),
   ),
 ) <tab:block-data-transfer>
@@ -278,8 +330,9 @@ needed when programming. The assembler will convert them into real instructions.
     `NOP`, [Do nothing (replaced with `MOV R0, R0`)],
     `LDR Rd, =constant`, [Load a constant value into `Rd`],
     `LDR Rd, =label`, [Load the address of a label into `Rd`],
-    `MOV Rn, #-n`, [Converts to `MVN Rn, #n - 1`],
-    `CMP Rn, #-n`, [Converts to `CMN Rn, #n - 1`],
+    `MOV Rn, #-n`, [Converts to `MVN Rn, #(n-1)`],
+    `CMP Rn, #-n`, [Converts to `CMN Rn, #(n-1)`],
+    bottomrule(),
   ),
 ) <tab:pseudo-operations>
 
@@ -303,7 +356,7 @@ but does not accept strings.
     // directives
     `DEFB "hello", 0`, "Set the values of the bytes at this location",
     `DEFW 1234, 5678`, "Set the values of the words at this location",
-    `DEFS x`, [Reserve the next `x` bytes of memory],
+    `DEFS 0x20`, [Reserve the next `x` bytes of memory],
     `ENTRY`, [Specifies the first instruction to be executed],
     `ALIGN`, [Ensures the next instruction is placed on a word boundary],
     `ORIGIN 0x20`, [Specifies the address of the next instruction],
