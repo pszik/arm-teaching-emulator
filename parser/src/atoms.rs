@@ -20,7 +20,11 @@ asm_parser!(pub comma -> () {
 });
 
 asm_parser!(pub imm -> u32 {
-    just(AsmToken::Hash).ignore_then(select! {AsmToken::Number(n)=>n})
+    let n = choice((
+        select! { AsmToken::Number(n) => n },
+        select! { AsmToken::Char(c) => c as u32 }
+    ));
+    just(AsmToken::Hash).ignore_then(n)
 });
 
 asm_parser!(pub neg_imm -> (bool, u32) {

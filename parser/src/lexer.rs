@@ -13,10 +13,9 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
-use std::fmt::Display;
-
 use chumsky::prelude::*;
 use logos::Logos;
+use std::fmt::Display;
 
 /// Tokens that can be encountered in an assembly file.
 #[derive(Logos, Debug, Copy, Clone, PartialEq)]
@@ -49,6 +48,8 @@ pub enum AsmToken<'src> {
     Ident(&'src str),
     #[regex(r"0[xX][0-9a-fA-F]+|[0-9]+", |lex| lex_to_number(lex.slice()))]
     Number(u32),
+    #[regex(r"'[\u{0020}-\u{0026},\u{0028}-\u{007e}]'", |lex| lex_to_char(lex.slice()))]
+    Char(char),
     #[regex(r"\r?\n")]
     Newline,
     Error,
@@ -70,10 +71,15 @@ impl<'src> Display for AsmToken<'src> {
             AsmToken::Exlamation => write!(f, "!"),
             AsmToken::Ident(txt) => write!(f, "'{txt}'"),
             AsmToken::Number(n) => write!(f, "{n}"),
+            AsmToken::Char(c) => write!(f, "{c}"),
             AsmToken::Newline => write!(f, "newline"),
             AsmToken::Error => write!(f, "error token"),
         }
     }
+}
+
+fn lex_to_char(lex: &str) -> Option<char> {
+    lex.chars().nth(1)
 }
 
 fn lex_to_number(lex: &str) -> Option<u32> {
