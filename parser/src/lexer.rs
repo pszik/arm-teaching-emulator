@@ -14,11 +14,11 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 use chumsky::prelude::*;
-use logos::Logos;
+use logos::{Lexer, Logos};
 use std::fmt::Display;
 
 /// Tokens that can be encountered in an assembly file.
-#[derive(Logos, Debug, Copy, Clone, PartialEq)]
+#[derive(Logos, Debug, Clone, PartialEq, Eq)]
 #[logos(skip r"[ \t]+")]
 #[logos(skip r"[;@][^\n]*?")]
 pub enum AsmToken<'src> {
@@ -50,9 +50,21 @@ pub enum AsmToken<'src> {
     Number(u32),
     #[regex(r"'[\u{0020}-\u{0026},\u{0028}-\u{007e}]'", |lex| lex_to_char(lex.slice()))]
     Char(char),
+    #[token("\"", str_literal_switch)]
+    Str(String),
     #[regex(r"\r?\n")]
     Newline,
     Error,
+}
+
+#[derive(Logos, Debug, Copy, Clone, PartialEq)]
+enum StrLiteral {
+    #[regex(r#"\\[trn"\\]"#, |lex| lex_to_escape_char(lex.slice()))]
+    EscapeChar(char),
+    #[regex(r#"[^"\r\n]"#, |lex| lex.slice().chars().nth(0))]
+    Char(char),
+    #[token("\"")]
+    EndQuote,
 }
 
 impl<'src> Display for AsmToken<'src> {
@@ -72,6 +84,7 @@ impl<'src> Display for AsmToken<'src> {
             AsmToken::Ident(txt) => write!(f, "'{txt}'"),
             AsmToken::Number(n) => write!(f, "{n}"),
             AsmToken::Char(c) => write!(f, "{c}"),
+            AsmToken::Str(s) => write!(f, "\"{s}\""),
             AsmToken::Newline => write!(f, "newline"),
             AsmToken::Error => write!(f, "error token"),
         }
@@ -86,6 +99,34 @@ fn lex_to_number(lex: &str) -> Option<u32> {
     match lex.strip_prefix("0x").or_else(|| lex.strip_prefix("0X")) {
         Some(h) => u32::from_str_radix(h, 16).ok(),
         None => lex.parse().ok(),
+    }
+}
+
+fn str_literal_switch<'src>(lex: &mut Lexer<'src, AsmToken<'src>>) -> Option<String> {
+    let mut str_lexer = lex.clone().morph::<StrLiteral>();
+    let mut s = String::new();
+    while let Some(tok) = str_lexer.next() {
+        match tok {
+            Ok(StrLiteral::Char(c)) => s.push(c),
+            Ok(StrLiteral::EscapeChar(c)) => s.push(c),
+            Ok(StrLiteral::EndQuote) => break,
+            Err(_) => {
+                return None;
+            }
+        }
+    }
+    *lex = str_lexer.morph();
+    Some(s)
+}
+
+fn lex_to_escape_char(lex: &str) -> Option<char> {
+    match lex {
+        r"\n" => Some('\n'),
+        r"\r" => Some('\r'),
+        r"\t" => Some('\t'),
+        r#"\""# => Some('"'),
+        r"\\" => Some('\\'),
+        _ => None,
     }
 }
 
@@ -104,4 +145,22 @@ pub fn lex<'src>(input: &'src str) -> Vec<Spanned<AsmToken<'src>>> {
             },
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_lex_str_literal() {
+        let input = r#"123,"456",789"#;
+        let mut lexer = AsmToken::lexer(input);
+
+        assert_eq!(Some(Ok(AsmToken::Number(123))), lexer.next());
+        assert_eq!(Some(Ok(AsmToken::Comma)), lexer.next());
+        assert_eq!(Some(Ok(AsmToken::Str(String::from("456")))), lexer.next());
+        assert_eq!(Some(Ok(AsmToken::Comma)), lexer.next());
+        assert_eq!(Some(Ok(AsmToken::Number(789))), lexer.next());
+        assert_eq!(None, lexer.next());
+    }
 }

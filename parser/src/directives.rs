@@ -16,20 +16,24 @@ use crate::{asm_parser, lexer::AsmToken};
 use chumsky::{input::ValueInput, prelude::*};
 use common::ast::Directive;
 
+asm_parser!(defb_element -> Vec<u8> {
+    let num = select! { AsmToken::Number(n) => n }.try_map(|n, span| {
+        if n > u8::MAX as u32 {
+            return Err(Rich::custom(span, format!("n:02x is too large to be a byte value")));
+        }
+        Ok(n as u8)
+    });
+    let cs = select!{ AsmToken::Str(s) => s.into_bytes() };
+    choice((num.map(|n| vec![n]), cs))
+});
+
 asm_parser!(pub defb -> Directive {
     just(AsmToken::Ident("defb"))
         .ignore_then(
-            select!{AsmToken::Number(n) => n}
+            defb_element()
             .separated_by(just(AsmToken::Comma)).at_least(1)
             .collect::<Vec<_>>()
-            .try_map(|ns, span| {
-                for n in &ns[..] {
-                    if *n > u8::MAX as u32 {
-                        return Err(Rich::custom(span, format!("{n:02x} is too large to be a byte value")));
-                    }
-                }
-                Ok(ns.iter().map(|n| *n as u8).collect())
-            })
+            .map(|nss| nss.concat())
         )
         .map(Directive::Defb)
 });
