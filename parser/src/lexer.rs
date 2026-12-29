@@ -59,7 +59,7 @@ pub enum AsmToken<'src> {
 
 #[derive(Logos, Debug, Copy, Clone, PartialEq)]
 enum StrLiteral {
-    #[regex(r#"\\[trn"\\]"#, |lex| lex_to_escape_char(lex.slice()))]
+    #[regex(r#"\\[t"\\]"#, |lex| lex_to_escape_char(lex.slice()))]
     EscapeChar(char),
     #[regex(r#"[^"\r\n]"#, |lex| lex.slice().chars().nth(0))]
     Char(char),
@@ -152,7 +152,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_lex_str_literal() {
+    fn test_lex_string_literal() {
+        let input = r#""This\tis\t\"good\"""#;
+        let mut lexer = AsmToken::lexer(input);
+        let expected = AsmToken::Str(String::from("This\tis\t\"good\""));
+        assert_eq!(Some(Ok(expected)), lexer.next());
+        assert_eq!(None, lexer.next());
+    }
+
+    #[test]
+    fn test_lex_mixed_tokens() {
         let input = r#"123,"456",789"#;
         let mut lexer = AsmToken::lexer(input);
 
