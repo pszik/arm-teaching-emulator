@@ -61,7 +61,7 @@ pub enum AsmToken<'src> {
 enum StrLiteral {
     #[regex(r#"\\[t"\\]"#, |lex| lex_to_escape_char(lex.slice()))]
     EscapeChar(char),
-    #[regex(r#"[^"\r\n]"#, |lex| lex.slice().chars().nth(0))]
+    #[regex(r#"[^"\r\n]"#, |lex| lex.slice().chars().next())]
     Char(char),
     #[token("\"")]
     EndQuote,
@@ -105,7 +105,7 @@ fn lex_to_number(lex: &str) -> Option<u32> {
 fn str_literal_switch<'src>(lex: &mut Lexer<'src, AsmToken<'src>>) -> Option<String> {
     let mut str_lexer = lex.clone().morph::<StrLiteral>();
     let mut s = String::new();
-    while let Some(tok) = str_lexer.next() {
+    for tok in str_lexer.by_ref() {
         match tok {
             Ok(StrLiteral::Char(c)) => s.push(c),
             Ok(StrLiteral::EscapeChar(c)) => s.push(c),

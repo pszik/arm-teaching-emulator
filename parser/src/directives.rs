@@ -19,7 +19,7 @@ use common::ast::Directive;
 asm_parser!(defb_element -> Vec<u8> {
     let num = select! { AsmToken::Number(n) => n }.try_map(|n, span| {
         if n > u8::MAX as u32 {
-            return Err(Rich::custom(span, format!("n:02x is too large to be a byte value")));
+            return Err(Rich::custom(span, format!("{n:02x} is too large to be a byte value")));
         }
         Ok(n as u8)
     });
