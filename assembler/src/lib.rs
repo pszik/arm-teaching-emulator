@@ -269,7 +269,21 @@ fn resolve_pseudos(parsed_items: Vec<Spanned<ParsedItem>>) -> Vec<Spanned<Parsed
         };
 
         match pseudo.op {
-            PseudoOp::Nop => (),
+            PseudoOp::Nop => {
+                let item = Spanned {
+                    span,
+                    inner: ParsedItem::Instr(Instr {
+                        cc: CondCode::al,
+                        op: Op::DataMov {
+                            op: DataMovOp::mov,
+                            s: false,
+                            rd: Reg::r0,
+                            op2: Operand::Reg(Reg::r0),
+                        },
+                    }),
+                };
+                resolved_items.push(item);
+            }
             PseudoOp::LoadConst { rd, value } => {
                 let label = format!("__const_{next_const_idx}");
                 next_const_idx += 1;
