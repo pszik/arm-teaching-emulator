@@ -11,7 +11,7 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
-use emulator::cpu::Flags;
+use emulator::cpu::cpsr::CPSR;
 use ratatui::{
     style::Stylize,
     text::{Line, Span},
@@ -20,11 +20,11 @@ use ratatui::{
 
 pub struct RegisterView<'a> {
     registers: &'a [u32; 16],
-    flags: &'a Flags,
+    cpsr: &'a CPSR,
 }
 
-pub fn widget<'a>(registers: &'a [u32; 16], flags: &'a Flags) -> RegisterView<'a> {
-    RegisterView { registers, flags }
+pub fn widget<'a>(registers: &'a [u32; 16], cpsr: &'a CPSR) -> RegisterView<'a> {
+    RegisterView { registers, cpsr }
 }
 
 impl<'a> Widget for &RegisterView<'a> {
@@ -58,12 +58,19 @@ impl<'a> Widget for &RegisterView<'a> {
             };
             register_values.push(row);
         }
+        register_values.push(Line::from(vec![
+            Span::from("CPSR     "),
+            Span::from(format!("{:08x}", **self.cpsr)),
+        ]));
         register_values.push(Line::from(""));
         register_values.push(Line::from(vec![
             Span::from(" N Z C V ").bold(),
             Span::from(format!(
                 "{} {} {} {}",
-                self.flags.n as u8, self.flags.z as u8, self.flags.c as u8, self.flags.v as u8,
+                self.cpsr.n() as u8,
+                self.cpsr.z() as u8,
+                self.cpsr.c() as u8,
+                self.cpsr.v() as u8,
             )),
         ]));
 

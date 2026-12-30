@@ -21,9 +21,9 @@ use common::isa::*;
 impl ArmEmulator {
     fn resolve_operand(&self, op: Operand) -> (u32, bool) {
         match op {
-            Operand::Imm(n, None) => (n, self.cpu.flags.c),
+            Operand::Imm(n, None) => (n, self.cpu.cpsr.c()),
             Operand::Imm(n, Some(carry)) => (n, carry),
-            Operand::Reg(r) => (self.cpu.get_reg(r, 4), self.cpu.flags.c),
+            Operand::Reg(r) => (self.cpu.get_reg(r, 4), self.cpu.cpsr.c()),
             Operand::RegShift(r, sh) => {
                 let base = self.cpu.get_reg(
                     r,
@@ -33,23 +33,23 @@ impl ArmEmulator {
                     },
                 );
                 match sh {
-                    Shift::lsl(ShiftSize::Imm(size)) => shifter::lsl(base, size, self.cpu.flags.c),
+                    Shift::lsl(ShiftSize::Imm(size)) => shifter::lsl(base, size, self.cpu.cpsr.c()),
                     Shift::lsl(ShiftSize::Reg(r)) => {
-                        shifter::lsl(base, self.cpu.get_reg(r, 8) as u8, self.cpu.flags.c)
+                        shifter::lsl(base, self.cpu.get_reg(r, 8) as u8, self.cpu.cpsr.c())
                     }
-                    Shift::lsr(ShiftSize::Imm(size)) => shifter::lsr(base, size, self.cpu.flags.c),
+                    Shift::lsr(ShiftSize::Imm(size)) => shifter::lsr(base, size, self.cpu.cpsr.c()),
                     Shift::lsr(ShiftSize::Reg(r)) => {
-                        shifter::lsr(base, self.cpu.get_reg(r, 8) as u8, self.cpu.flags.c)
+                        shifter::lsr(base, self.cpu.get_reg(r, 8) as u8, self.cpu.cpsr.c())
                     }
-                    Shift::asr(ShiftSize::Imm(size)) => shifter::asr(base, size, self.cpu.flags.c),
+                    Shift::asr(ShiftSize::Imm(size)) => shifter::asr(base, size, self.cpu.cpsr.c()),
                     Shift::asr(ShiftSize::Reg(r)) => {
-                        shifter::asr(base, self.cpu.get_reg(r, 8) as u8, self.cpu.flags.c)
+                        shifter::asr(base, self.cpu.get_reg(r, 8) as u8, self.cpu.cpsr.c())
                     }
-                    Shift::ror(ShiftSize::Imm(size)) => shifter::ror(base, size, self.cpu.flags.c),
+                    Shift::ror(ShiftSize::Imm(size)) => shifter::ror(base, size, self.cpu.cpsr.c()),
                     Shift::ror(ShiftSize::Reg(r)) => {
-                        shifter::ror(base, self.cpu.get_reg(r, 8) as u8, self.cpu.flags.c)
+                        shifter::ror(base, self.cpu.get_reg(r, 8) as u8, self.cpu.cpsr.c())
                     }
-                    Shift::rrx => shifter::rrx(base, self.cpu.flags.c),
+                    Shift::rrx => shifter::rrx(base, self.cpu.cpsr.c()),
                 }
             }
         }
@@ -57,20 +57,20 @@ impl ArmEmulator {
 
     fn is_cond_met(&self, cond: CondCode) -> bool {
         match cond {
-            CondCode::eq => self.cpu.flags.z,
-            CondCode::ne => !self.cpu.flags.z,
-            CondCode::ge => self.cpu.flags.n == self.cpu.flags.v,
-            CondCode::gt => (self.cpu.flags.n == self.cpu.flags.v) && !self.cpu.flags.z,
-            CondCode::lt => self.cpu.flags.n != self.cpu.flags.v,
-            CondCode::le => (self.cpu.flags.n != self.cpu.flags.v) || self.cpu.flags.z,
-            CondCode::hi => self.cpu.flags.c && !self.cpu.flags.z,
-            CondCode::ls => !self.cpu.flags.c || self.cpu.flags.z,
-            CondCode::cs => self.cpu.flags.c,
-            CondCode::cc => !self.cpu.flags.c,
-            CondCode::mi => self.cpu.flags.n,
-            CondCode::pl => !self.cpu.flags.n,
-            CondCode::vs => self.cpu.flags.v,
-            CondCode::vc => !self.cpu.flags.v,
+            CondCode::eq => self.cpu.cpsr.z(),
+            CondCode::ne => !self.cpu.cpsr.z(),
+            CondCode::ge => self.cpu.cpsr.n() == self.cpu.cpsr.v(),
+            CondCode::gt => (self.cpu.cpsr.n() == self.cpu.cpsr.v()) && !self.cpu.cpsr.z(),
+            CondCode::lt => self.cpu.cpsr.n() != self.cpu.cpsr.v(),
+            CondCode::le => (self.cpu.cpsr.n() != self.cpu.cpsr.v()) || self.cpu.cpsr.z(),
+            CondCode::hi => self.cpu.cpsr.c() && !self.cpu.cpsr.z(),
+            CondCode::ls => !self.cpu.cpsr.c() || self.cpu.cpsr.z(),
+            CondCode::cs => self.cpu.cpsr.c(),
+            CondCode::cc => !self.cpu.cpsr.c(),
+            CondCode::mi => self.cpu.cpsr.n(),
+            CondCode::pl => !self.cpu.cpsr.n(),
+            CondCode::vs => self.cpu.cpsr.v(),
+            CondCode::vc => !self.cpu.cpsr.v(),
             CondCode::al => true,
         }
     }
@@ -119,11 +119,11 @@ impl ArmEmulator {
         self.cpu.set_reg(rd, result);
 
         if s {
-            self.cpu.flags.n = (result as i32) < 0;
-            self.cpu.flags.z = result == 0;
-            self.cpu.flags.c = carry;
+            self.cpu.cpsr.set_n((result as i32) < 0);
+            self.cpu.cpsr.set_z(result == 0);
+            self.cpu.cpsr.set_c(carry);
             if let Some(overflow) = overflow {
-                self.cpu.flags.v = overflow;
+                self.cpu.cpsr.set_v(overflow);
             }
         }
     }
@@ -137,9 +137,9 @@ impl ArmEmulator {
         self.cpu.set_reg(rd, value);
 
         if s {
-            self.cpu.flags.n = (value as i32) < 0;
-            self.cpu.flags.z = value == 0;
-            self.cpu.flags.c = shifter_carry;
+            self.cpu.cpsr.set_n((value as i32) < 0);
+            self.cpu.cpsr.set_z(value == 0);
+            self.cpu.cpsr.set_c(shifter_carry);
         }
     }
 
@@ -158,11 +158,11 @@ impl ArmEmulator {
             DataCmpOp::teq => alu::execute(DataAluOp::eor, x, y, shifter_carry),
         };
 
-        self.cpu.flags.n = (result as i32) < 0;
-        self.cpu.flags.z = result == 0;
-        self.cpu.flags.c = carry;
+        self.cpu.cpsr.set_n((result as i32) < 0);
+        self.cpu.cpsr.set_z(result == 0);
+        self.cpu.cpsr.set_c(carry);
         if let Some(overflow) = overflow {
-            self.cpu.flags.v = overflow;
+            self.cpu.cpsr.set_v(overflow);
         }
     }
 
@@ -185,8 +185,8 @@ impl ArmEmulator {
         self.cpu.set_reg(rd, prod);
 
         if s {
-            self.cpu.flags.n = (prod as i32) < 0;
-            self.cpu.flags.z = prod == 0;
+            self.cpu.cpsr.set_n((prod as i32) < 0);
+            self.cpu.cpsr.set_z(prod == 0);
         }
 
         Ok(())
@@ -212,8 +212,8 @@ impl ArmEmulator {
         self.cpu.set_reg(rd, sum);
 
         if s {
-            self.cpu.flags.n = (sum as i32) < 0;
-            self.cpu.flags.z = sum == 0;
+            self.cpu.cpsr.set_n((sum as i32) < 0);
+            self.cpu.cpsr.set_z(sum == 0);
         }
 
         Ok(())
