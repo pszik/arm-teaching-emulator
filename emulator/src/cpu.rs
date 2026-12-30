@@ -14,6 +14,7 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 pub mod alu;
+pub mod cpsr;
 pub mod shifter;
 
 use common::isa::Reg;
