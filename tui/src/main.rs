@@ -97,6 +97,10 @@ fn parse_clock_speed(arg: &str) -> Option<u64> {
     let groups = pattern.captures(arg)?;
 
     let n = groups.get(1)?.as_str().parse::<u64>().ok()?;
+    if n == 0 {
+        return None;
+    }
+
     let magnitute = match groups.get(2)?.as_str() {
         "" => 1,
         "k" => 1000,
