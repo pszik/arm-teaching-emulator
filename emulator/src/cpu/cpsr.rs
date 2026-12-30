@@ -11,9 +11,18 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
+use std::ops::Deref;
+
 #[derive(Debug, Copy, Clone)]
 pub struct CPSR {
     value: u32,
+}
+
+impl Deref for CPSR {
+    type Target = u32;
+    fn deref(&self) -> &Self::Target {
+        &self.value
+    }
 }
 
 #[derive(Debug, Copy, Clone)]
@@ -61,51 +70,73 @@ const M1: u32 = 0x00000002;
 const M0: u32 = 0x00000001;
 const MODE: u32 = M4 | M3 | M2 | M1 | M0;
 
+impl Default for CPSR {
+    /// Default state of the CPSR is in ARM state and User mode.
+    fn default() -> Self {
+        CPSR::new()
+    }
+}
+
 impl CPSR {
     pub fn new() -> CPSR {
-        CPSR { value: 0 }
+        CPSR { value: 0x00000010 }
     }
 
+    pub fn reset(&mut self) {
+        self.value = 0x00000010;
+    }
+
+    #[inline]
     pub fn n(&self) -> bool {
-        self.value | N != 0
+        self.value & N != 0
     }
 
+    #[inline]
     pub fn z(&self) -> bool {
-        self.value | Z != 0
+        self.value & Z != 0
     }
 
+    #[inline]
     pub fn c(&self) -> bool {
-        self.value | C != 0
+        self.value & C != 0
     }
 
+    #[inline]
     pub fn v(&self) -> bool {
-        self.value | V != 0
+        self.value & V != 0
     }
 
+    #[inline]
     pub fn set_n(&mut self, n: bool) {
         if n { self.value |= N } else { self.value &= !N }
     }
 
+    #[inline]
     pub fn set_z(&mut self, z: bool) {
         if z { self.value |= Z } else { self.value &= !Z }
     }
 
+    #[inline]
     pub fn set_c(&mut self, c: bool) {
         if c { self.value |= C } else { self.value &= !C }
     }
 
+    #[inline]
     pub fn set_v(&mut self, v: bool) {
         if v { self.value |= V } else { self.value &= !V }
     }
 
+    #[inline]
     pub fn irq_disabled(&self) -> bool {
-        self.value | I != 0
+        self.value & I != 0
     }
 
+    #[inline]
     pub fn fiq_disabled(&self) -> bool {
-        self.value | F != 0
+        self.value & F != 0
     }
 
+    #[inline]
     pub fn disable_irq(&mut self, disable: bool) {
         if disable {
             self.value |= I
@@ -114,6 +145,7 @@ impl CPSR {
         }
     }
 
+    #[inline]
     pub fn disable_fiq(&mut self, disable: bool) {
         if disable {
             self.value |= F
@@ -122,14 +154,16 @@ impl CPSR {
         }
     }
 
+    #[inline]
     pub fn operating_state(&self) -> OpState {
-        if self.value | T == 0 {
+        if self.value & T == 0 {
             OpState::ARM
         } else {
             OpState::THUMB
         }
     }
 
+    #[inline]
     pub fn set_state(&mut self, thumb: bool) {
         if thumb {
             self.value |= T
@@ -138,8 +172,9 @@ impl CPSR {
         }
     }
 
+    #[inline]
     pub fn operating_mode(&self) -> OpMode {
-        match self.value | MODE {
+        match self.value & MODE {
             0b10000 => OpMode::User,
             0b10001 => OpMode::FIQ,
             0b10010 => OpMode::IRQ,
@@ -147,10 +182,11 @@ impl CPSR {
             0b10111 => OpMode::Abort,
             0b11011 => OpMode::Undefined,
             0b11111 => OpMode::System,
-            _ => unreachable!(),
+            _ => panic!("CPSR mode bits in illegal state"),
         }
     }
 
+    #[inline]
     pub fn set_mode(&mut self, mode: OpMode) {
         self.value &= !MODE;
         self.value |= u32::from(mode);

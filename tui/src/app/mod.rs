@@ -311,7 +311,7 @@ impl Widget for &UnarmedApp {
             Layout::vertical([Constraint::Percentage(50), Constraint::Percentage(50)])
                 .split(cpu_sourcemem[1]);
 
-        register_view::widget(snapshot.registers, snapshot.flags).render(cpu_sourcemem[0], buf);
+        register_view::widget(snapshot.registers, snapshot.cpsr).render(cpu_sourcemem[0], buf);
 
         source_view::widget(
             self.state.focus_target == FocusTarget::Source,

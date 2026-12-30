@@ -46,9 +46,11 @@ pub mod memory;
 
 use common::isa::Reg;
 use common::*;
-use cpu::{Cpu, Flags};
+use cpu::Cpu;
 use errors::*;
 use memory::{Bus, Memory};
+
+use crate::cpu::cpsr::CPSR;
 
 /// Execution states the emulator can be in.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -72,7 +74,7 @@ pub enum EmuState {
 /// View of the current state of the emulator, for passing to the view.
 pub struct Snapshot<'a> {
     pub registers: &'a [u32; 16],
-    pub flags: &'a Flags,
+    pub cpsr: &'a CPSR,
     pub memory: &'a Memory,
     pub state: &'a EmuState,
     pub program_text: &'a Vec<String>,
@@ -127,7 +129,7 @@ impl ArmEmulator {
     pub fn snapshot(&self) -> Snapshot<'_> {
         Snapshot {
             registers: &self.cpu.registers,
-            flags: &self.cpu.flags,
+            cpsr: &self.cpu.cpsr,
             memory: &self.memory,
             state: &self.state,
             program_text: &self.program_text,
@@ -163,10 +165,7 @@ impl ArmEmulator {
     pub fn reset(&mut self) {
         self.cpu.registers.fill(0);
         self.cpu.registers[13] = (self.memory.memsize() - 1) & !3; // ensures SP begins at a word boundary
-        self.cpu.flags.n = false;
-        self.cpu.flags.z = false;
-        self.cpu.flags.c = false;
-        self.cpu.flags.v = false;
+        self.cpu.cpsr.reset();
         self.cpu.set_reg(Reg::pc, self.entry_point);
         self.state = EmuState::Halted;
     }
