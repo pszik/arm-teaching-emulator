@@ -21,22 +21,22 @@ use ratatui::{
 pub struct TerminalView<'a> {
     focus: bool,
     buffer: &'a str,
+    scroll_position: u32,
 }
 
-pub fn widget<'a>(focus: bool, buffer: &'a str) -> TerminalView<'a> {
-    TerminalView { focus, buffer }
+pub fn widget<'a>(focus: bool, buffer: &'a str, scroll_position: u32) -> TerminalView<'a> {
+    TerminalView {
+        focus,
+        buffer,
+        scroll_position,
+    }
 }
 
-impl<'a> StatefulWidget for &TerminalView<'a> {
-    type State = ScrollbarState;
-
-    fn render(
-        self,
-        area: ratatui::prelude::Rect,
-        buf: &mut ratatui::prelude::Buffer,
-        state: &mut Self::State,
-    ) {
+impl<'a> Widget for &TerminalView<'a> {
+    fn render(self, area: ratatui::prelude::Rect, buf: &mut ratatui::prelude::Buffer) {
         let content: Vec<Line> = self.buffer.lines().map(Line::from).collect();
+        let content_len = content.len();
+
         let block = Block::bordered()
             .title(" [3] Terminal ")
             .border_style(if self.focus {
@@ -52,11 +52,13 @@ impl<'a> StatefulWidget for &TerminalView<'a> {
 
         Paragraph::new(content)
             .block(block)
-            .scroll((state.get_position() as u16, 0))
+            .scroll((self.scroll_position as u16, 0))
             .wrap(Wrap::default())
             .render(area, buf);
 
         let scrollbar = Scrollbar::new(ratatui::widgets::ScrollbarOrientation::VerticalRight);
-        scrollbar.render(area, buf, state);
+        let mut scrollbar_state =
+            ScrollbarState::new(content_len).position(self.scroll_position as usize);
+        scrollbar.render(area, buf, &mut scrollbar_state);
     }
 }

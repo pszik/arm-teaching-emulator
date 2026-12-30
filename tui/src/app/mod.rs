@@ -26,7 +26,7 @@ use ratatui::{
     layout::{Alignment, Constraint, HorizontalAlignment, Layout},
     style::Style,
     symbols::border,
-    widgets::{Block, Paragraph, ScrollbarState, StatefulWidget, Widget},
+    widgets::{Block, Paragraph, Widget},
 };
 
 fn display_state(state: &EmuState) -> &str {
@@ -116,6 +116,7 @@ impl UnarmedApp {
                         let pc = self.emulator.snapshot().registers[15];
                         let msg = format!("\n{pc:08x}: {err}");
                         self.state.terminal_buffer.push_str(&msg);
+                        self.emulator.halt();
                     }
                 }
                 EmuState::AwaitingNumOutput { n, prev: _ } => {
@@ -154,7 +155,7 @@ impl UnarmedApp {
     }
 
     fn handle_key_event(&mut self, event: KeyEvent) {
-        if let EmuState::AwaitingInput { prev: _ } = self.emulator.state() {
+        if matches!(self.emulator.state(), EmuState::AwaitingInput { prev: _ }) {
             self.handle_key_event_awaiting_input(event);
             return;
         }
@@ -267,6 +268,7 @@ impl UnarmedApp {
 
     fn handle_key_event_terminated(&mut self, event: KeyEvent) {
         if let KeyCode::Char('R') = event.code {
+            self.state.terminal_buffer.clear();
             self.emulator.reset();
         }
     }
@@ -280,7 +282,11 @@ impl Widget for &UnarmedApp {
     fn render(self, area: ratatui::prelude::Rect, buf: &mut ratatui::prelude::Buffer) {
         if area.width < 80 || area.height < 36 {
             Paragraph::new("UNARMEd needs terminal to be at least 80x36")
-                .block(Block::bordered().title(" UNARMEd "))
+                .block(
+                    Block::bordered()
+                        .title(" UNARMEd ")
+                        .title_alignment(Alignment::Center),
+                )
                 .alignment(HorizontalAlignment::Center)
                 .render(area, buf);
             return;
@@ -321,13 +327,12 @@ impl Widget for &UnarmedApp {
         )
         .render(source_memory[1], buf);
 
-        let mut terminal_scroll_state =
-            ScrollbarState::new(self.state.terminal_buffer.lines().count());
         terminal_view::widget(
             self.state.focus_target == FocusTarget::Terminal,
             &self.state.terminal_buffer,
+            self.state.terminal_scroll,
         )
-        .render(data_terminal_rows[1], buf, &mut terminal_scroll_state);
+        .render(data_terminal_rows[1], buf);
 
         help_view::widget(self.emulator.state()).render(main_layout[1], buf);
 

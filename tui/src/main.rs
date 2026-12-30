@@ -23,26 +23,20 @@ use std::process::exit;
 struct Args {
     /// Amount of memory to allocate (e.g. 10k = 10kB, 1G = 1GB).
     ///
-    /// Specified as a number of digits followed by k for KB, m for MB, or g for GB:
-    ///
-    ///   - 20k would allocate 20KB
-    ///   - 10m would allocate 10MB
-    ///   - 1g would allocate 1GB
-    ///
     /// The maximum addressable memory in 32 bits is 4GB, so the requested memory
     /// is capped at this value.
     #[arg(short, long, default_value_t = String::from("4M"))]
     memsize: String,
 
-    /// Approximate clock speed of the emulated CPU (e.g. 1kHz, 5MHz).
+    /// Approximate clock speed of the emulated CPU (e.g. 100Hz, 1kHz, 5MHz).
     #[arg(short, long, default_value_t = String::from("33MHz"))]
     clock_speed: String,
 
-    /// If set, assemble the source file but don't run the emulator
+    /// If set, assemble the source file but don't run the emulator.
     #[arg(long)]
     check: bool,
 
-    /// Path of assembly file to run
+    /// Path of assembly file to run.
     asm_file: String,
 }
 
