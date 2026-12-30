@@ -9,8 +9,10 @@ name = "unarmed"
 path = "src/main.rs"
 
 [dependencies]
+ariadne = "0.6.0"
 assembler = { path = "../assembler/" }
 clap = { version = "4.6.10", features = ["derive"] }
+common = { path = "../common/" }
 crossterm = "0.29.0"
 emulator = { path = "../emulator/" }
 ratatui = "0.30.2"

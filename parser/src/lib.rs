@@ -53,7 +53,7 @@ pub fn parse_program(program_text: &str) -> Result<ParseResult, AsmErrors> {
                     error: format!("line {line}, col {col}: {}", e.reason()),
                 };
                 common::Spanned {
-                    span: (e.span().start() as u32, e.span().end() as u32),
+                    span: (e.span().start(), e.span().end()),
                     inner: err,
                 }
             })
@@ -63,7 +63,7 @@ pub fn parse_program(program_text: &str) -> Result<ParseResult, AsmErrors> {
     let items = asm
         .into_iter()
         .map(|it| common::Spanned {
-            span: (it.span.start() as u32, it.span.end() as u32),
+            span: (it.span.start(), it.span.end()),
             inner: it.inner,
         })
         .collect();

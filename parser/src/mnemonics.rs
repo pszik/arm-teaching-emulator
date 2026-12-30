@@ -189,7 +189,7 @@ pub fn decompose(word: &str, span: Span) -> SpannedAsmResult<Mnemonic> {
 
 asm_parser!(pub mnemonic -> Mnemonic {
     select!{AsmToken::Ident(txt) => txt}.try_map(|txt, span: SimpleSpan| {
-        let common_span = (span.start as u32, span.end as u32);
+        let common_span = (span.start , span.end);
         decompose(txt, common_span).map_err(|_| {
             Rich::custom(span, format!("unknown instruction mnemonic '{txt}'"))
         })

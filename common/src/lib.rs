@@ -26,7 +26,7 @@ use std::{
 };
 
 /// The first and last bytes of a range of memory.
-pub type Span = (u32, u32);
+pub type Span = (usize, usize);
 
 /// Wrapper struct to pair a value with a position in memory.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -115,7 +115,7 @@ impl ByteMap {
                 inner,
             } in addr_items
             {
-                let (line, _) = line_index.line_col(*start);
+                let (line, _) = line_index.line_col(*start as u32);
                 for b in *addr..*addr + inner.encoded_width() {
                     line_bytes.insert(b, line);
                 }
