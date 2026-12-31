@@ -19,7 +19,7 @@ use clap::Parser;
 use common::{Spanned, asm_errors::*, isa::Shift};
 use emulator::ArmEmulator;
 use regex::Regex;
-use std::{io::ErrorKind, process::exit};
+use std::process::exit;
 
 #[derive(Parser, Debug)]
 struct Args {
@@ -180,17 +180,10 @@ fn report_error(filename: &str, program_text: &str, error: Spanned<AsmErr>) -> s
             }
         }
         AsmErr::DuplicateLabel { name, previous_def } => {
-            let Some((_, line, _)) = Source::from(filename).get_byte_line(previous_def as usize)
-            else {
-                return Err(std::io::Error::new(
-                    ErrorKind::InvalidData,
-                    "could not read line number",
-                ));
-            };
             report = report
                 .with_message(format!("Label '{name}' was already defined"))
                 .with_label(Label::new((filename, span)))
-                .with_note(format!("Previous definition on line {line}"))
+                .with_note(format!("Previous definition on line {}", previous_def + 1))
         }
         AsmErr::UndefinedLabel { name } => {
             report = report
@@ -208,7 +201,6 @@ fn report_error(filename: &str, program_text: &str, error: Spanned<AsmErr>) -> s
             report = report
                 .with_message(format!("Unencodable immediate value {imm}"))
                 .with_label(Label::new((filename, span)))
-                .with_help(format!("Replace with LDR Rd, ={imm}"));
         }
         AsmErr::ShiftTooLarge { shift } => {
             let max_size = match shift {

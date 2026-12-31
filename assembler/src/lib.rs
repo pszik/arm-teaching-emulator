@@ -53,13 +53,13 @@ fn compute_layout(
         items.push((current_address, item.clone()));
         match item.inner {
             ParsedItem::Label(lbl) => {
-                if symbols.contains_key(&lbl) {
-                    let addr = symbols[&lbl];
+                if let Some(prev_addr) = symbols.get(&lbl) {
+                    let (line, _) = line_index.line_col(*prev_addr);
                     return Err(vec![Spanned {
                         span: item.span,
                         inner: AsmErr::DuplicateLabel {
                             name: lbl,
-                            previous_def: addr,
+                            previous_def: line,
                         },
                     }]);
                 }
