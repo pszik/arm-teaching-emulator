@@ -213,9 +213,7 @@ asm_parser!(pub directive -> chumsky::prelude::Spanned<ParsedItem> {
 });
 
 asm_parser!(pub label_decl -> chumsky::prelude::Spanned<ParsedItem> {
-    select! { AsmToken::Ident(lbl) => lbl }
-        .from_str()
-        .unwrapped()
+    select! { AsmToken::Ident(lbl) => String::from(lbl) }
         .then_ignore(just(AsmToken::Colon))
         .then_ignore(newlines())
         .map(ParsedItem::Label)
@@ -230,10 +228,19 @@ asm_parser!(pub pseudo_instr -> chumsky::prelude::Spanned<ParsedItem> {
         .spanned()
 });
 
+asm_parser!(assembly_line -> Vec<chumsky::prelude::Spanned<ParsedItem>> {
+    let file_elem = choice((directive(), instr(), pseudo_instr()));
+    label_decl().or_not().then(file_elem).map(|(lbl,elem)| match lbl {
+        Some(lbl) => vec![lbl, elem],
+        None => vec![elem]
+    })
+});
+
 asm_parser!(pub assembly_file -> Vec<chumsky::prelude::Spanned<ParsedItem>> {
-    let file_elem = choice((directive(), instr(), pseudo_instr(), label_decl()));
     newlines()
-        .ignore_then(file_elem.repeated().at_least(1).collect::<Vec<_>>())
+        .ignore_then(
+            assembly_line().foldl(assembly_line().repeated(), |lines, line| [lines, line].concat())
+        )
         .then_ignore(newlines())
         .then_ignore(end())
 });
