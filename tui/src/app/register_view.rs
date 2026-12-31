@@ -16,18 +16,24 @@
 
 use emulator::cpu::cpsr::CPSR;
 use ratatui::{
-    style::Stylize,
+    style::{Style, Stylize},
+    symbols::border,
     text::{Line, Span},
     widgets::{Block, Padding, Paragraph, Widget},
 };
 
 pub struct RegisterView<'a> {
+    focus: bool,
     registers: &'a [u32; 16],
     cpsr: &'a CPSR,
 }
 
-pub fn widget<'a>(registers: &'a [u32; 16], cpsr: &'a CPSR) -> RegisterView<'a> {
-    RegisterView { registers, cpsr }
+pub fn widget<'a>(focus: bool, registers: &'a [u32; 16], cpsr: &'a CPSR) -> RegisterView<'a> {
+    RegisterView {
+        focus,
+        registers,
+        cpsr,
+    }
 }
 
 impl<'a> Widget for &RegisterView<'a> {
@@ -77,12 +83,24 @@ impl<'a> Widget for &RegisterView<'a> {
             )),
         ]));
 
-        let block = Block::bordered().title(" CPU ").padding(Padding {
-            top: 1,
-            bottom: 1,
-            left: 1,
-            right: 1,
-        });
+        let block = Block::bordered()
+            .title(" [0] CPU ")
+            .padding(Padding {
+                top: 1,
+                bottom: 1,
+                left: 1,
+                right: 1,
+            })
+            .border_style(if self.focus {
+                Style::default().bold()
+            } else {
+                Style::default()
+            })
+            .border_set(if self.focus {
+                border::THICK
+            } else {
+                border::PLAIN
+            });
         Paragraph::new(register_values)
             .block(block)
             .render(area, buf);

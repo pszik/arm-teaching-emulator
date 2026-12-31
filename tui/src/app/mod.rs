@@ -164,6 +164,9 @@ impl UnarmedApp {
             KeyCode::Char('q') => {
                 self.running = false;
             }
+            KeyCode::Char('0') => {
+                self.state.focus_target = FocusTarget::Cpu;
+            }
             KeyCode::Char('1') => {
                 self.state.focus_target = FocusTarget::Source;
             }
@@ -314,7 +317,12 @@ impl Widget for &UnarmedApp {
             Layout::vertical([Constraint::Percentage(50), Constraint::Percentage(50)])
                 .split(cpu_sourcemem[1]);
 
-        register_view::widget(snapshot.registers, snapshot.cpsr).render(cpu_sourcemem[0], buf);
+        register_view::widget(
+            self.state.focus_target == FocusTarget::Cpu,
+            snapshot.registers,
+            snapshot.cpsr,
+        )
+        .render(cpu_sourcemem[0], buf);
 
         source_view::widget(
             self.state.focus_target == FocusTarget::Source,

@@ -66,7 +66,7 @@ or an error message will show. The emulator screen is divided into four panes (s
 The line at the bottom of the emulator shows the keyboard controls for the current state.
 The following controls are common to all states:
 
-- #kbd("1")#kbd("2")#kbd("3") will focus on the specified pane;
+- #kbd("0")#kbd("1")#kbd("2")#kbd("3") will focus on the specified pane;
 - #kbd("Tab") cycles focus between the different panes;
 - #kbd("up")#kbd("down") scroll the panes; and
 - #kbd("q") will immediately quit the emulator.
@@ -204,7 +204,7 @@ or logical operation. @tab:dp-instrs summarises all the supported data transfer 
 
 The four test instructions (`CMP`, `CMN`, `TST`, `TEQ`) perform an arithmetic operation but
 only set flags. Other data processing instructions can have `S` added to the end of their
-mnemonic to set the flags based on the result.
+mnemonic (after any condition code) to set the flags based on the result.
 
 #figure(
   caption: "Data processing instructions",
