@@ -1,12 +1,17 @@
 [package]
 name = "assembler"
 edition = "2024"
+authors = ["Ian Knight <ian.knight2@nottingham.ac.uk>"]
 version.workspace = true
-authors.workspace = true
+readme.workspace = true 
+license-file.workspace = true
+
+description = "Provides an assembler from a parsed AST to binary"
+documentation = "https://pszik.github.io/arm-teaching-emulator/assembler"
 
 [dependencies]
 common = { path = "../common/" }
 parser = { path = "../parser/" }
 
 [dev-dependencies]
-rstest = { workspace = true }
+rstest.workspace = true

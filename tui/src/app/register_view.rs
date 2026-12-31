@@ -11,20 +11,29 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
-use emulator::cpu::Flags;
+//! The register view displays the current values of the 16 general registers,
+//! CPSR register, and the four flags.
+
+use emulator::cpu::cpsr::CPSR;
 use ratatui::{
-    style::Stylize,
+    style::{Style, Stylize},
+    symbols::border,
     text::{Line, Span},
     widgets::{Block, Padding, Paragraph, Widget},
 };
 
 pub struct RegisterView<'a> {
+    focus: bool,
     registers: &'a [u32; 16],
-    flags: &'a Flags,
+    cpsr: &'a CPSR,
 }
 
-pub fn widget<'a>(registers: &'a [u32; 16], flags: &'a Flags) -> RegisterView<'a> {
-    RegisterView { registers, flags }
+pub fn widget<'a>(focus: bool, registers: &'a [u32; 16], cpsr: &'a CPSR) -> RegisterView<'a> {
+    RegisterView {
+        focus,
+        registers,
+        cpsr,
+    }
 }
 
 impl<'a> Widget for &RegisterView<'a> {
@@ -36,19 +45,19 @@ impl<'a> Widget for &RegisterView<'a> {
         for i in 0..16 {
             let row = match i {
                 11 => Line::from(vec![
-                    Span::from(String::from("R11 (FP) ")).bold(),
+                    "R11 (FP) ".bold(),
                     Span::from(format!("{:08x}", self.registers[11])),
                 ]),
                 13 => Line::from(vec![
-                    Span::from(String::from("R13 (SP) ")).bold(),
+                    "R13 (SP) ".bold(),
                     Span::from(format!("{:08x}", self.registers[13])),
                 ]),
                 14 => Line::from(vec![
-                    Span::from(String::from("R14 (LR) ")).bold(),
+                    "R14 (LR) ".bold(),
                     Span::from(format!("{:08x}", self.registers[14])),
                 ]),
                 15 => Line::from(vec![
-                    Span::from(String::from("R15 (PC) ")).bold(),
+                    "R15 (PC) ".bold(),
                     Span::from(format!("{:08x}", self.registers[15])),
                 ]),
                 _ => Line::from(vec![
@@ -58,21 +67,40 @@ impl<'a> Widget for &RegisterView<'a> {
             };
             register_values.push(row);
         }
+        register_values.push(Line::from(vec![
+            "CPSR     ".bold(),
+            Span::from(format!("{:08x}", **self.cpsr)),
+        ]));
         register_values.push(Line::from(""));
         register_values.push(Line::from(vec![
-            Span::from(" N Z C V ").bold(),
+            "N Z C V ".bold(),
             Span::from(format!(
-                "{} {} {} {}",
-                self.flags.n as u8, self.flags.z as u8, self.flags.c as u8, self.flags.v as u8,
+                "  {} {} {} {}",
+                self.cpsr.n() as u8,
+                self.cpsr.z() as u8,
+                self.cpsr.c() as u8,
+                self.cpsr.v() as u8,
             )),
         ]));
 
-        let block = Block::bordered().title(" CPU ").padding(Padding {
-            top: 1,
-            bottom: 1,
-            left: 1,
-            right: 1,
-        });
+        let block = Block::bordered()
+            .title(" [0] CPU ")
+            .padding(Padding {
+                top: 1,
+                bottom: 1,
+                left: 1,
+                right: 1,
+            })
+            .border_style(if self.focus {
+                Style::default().bold()
+            } else {
+                Style::default()
+            })
+            .border_set(if self.focus {
+                border::THICK
+            } else {
+                border::PLAIN
+            });
         Paragraph::new(register_values)
             .block(block)
             .render(area, buf);

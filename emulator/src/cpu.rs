@@ -14,28 +14,18 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 pub mod alu;
+pub mod cpsr;
 pub mod shifter;
 
 use common::isa::Reg;
 
-/// Container for CPU flag values.
-#[derive(Debug, Copy, Clone, Default)]
-pub struct Flags {
-    /// Negative flag
-    pub n: bool,
-    /// Zero flag
-    pub z: bool,
-    /// Carry flag
-    pub c: bool,
-    /// Overflow flag
-    pub v: bool,
-}
+use crate::cpu::cpsr::CPSR;
 
 /// The CPU manages the state of the processor.
 #[derive(Debug, Copy, Clone, Default)]
 pub struct Cpu {
     pub registers: [u32; 16],
-    pub flags: Flags,
+    pub cpsr: CPSR,
 }
 
 impl Cpu {

@@ -29,6 +29,17 @@ use ratatui::{
     widgets::{Block, Paragraph, Widget},
 };
 
+/// Returns `true` if the given key code can be entered into the terminal
+fn is_terminal_key(code: KeyCode) -> bool {
+    if code == KeyCode::Enter {
+        return true;
+    }
+    match code.as_char() {
+        None => false,
+        Some(c) => (c as u8) >= 32 && (c as u8) < 127,
+    }
+}
+
 fn display_state(state: &EmuState) -> &str {
     match state {
         EmuState::Halted => "Halted",
@@ -155,7 +166,36 @@ impl UnarmedApp {
     }
 
     fn handle_key_event(&mut self, event: KeyEvent) {
-        if matches!(self.emulator.state(), EmuState::AwaitingInput { prev: _ }) {
+        // we should always be able to quit or cycle focus even if awaiting input
+        match event.code {
+            KeyCode::Esc => {
+                self.running = false;
+                return;
+            }
+            KeyCode::Char('c') if event.modifiers.contains(KeyModifiers::CONTROL) => {
+                self.running = false;
+                return;
+            }
+            KeyCode::Tab => {
+                if event.modifiers.contains(KeyModifiers::SHIFT) {
+                    self.state.focus_target = self.state.focus_target.prev();
+                } else {
+                    self.state.focus_target = self.state.focus_target.next();
+                }
+                return;
+            }
+            KeyCode::BackTab => {
+                self.state.focus_target = self.state.focus_target.prev();
+                return;
+            }
+            _ => (), // contextual handling
+        }
+
+        // send printable ASCII or newline to the terminal if focused and awaiting input
+        if self.state.focus_target == FocusTarget::Terminal
+            && matches!(self.emulator.state(), EmuState::AwaitingInput { prev: _ })
+            && is_terminal_key(event.code)
+        {
             self.handle_key_event_awaiting_input(event);
             return;
         }
@@ -163,6 +203,9 @@ impl UnarmedApp {
         match event.code {
             KeyCode::Char('q') => {
                 self.running = false;
+            }
+            KeyCode::Char('0') => {
+                self.state.focus_target = FocusTarget::Cpu;
             }
             KeyCode::Char('1') => {
                 self.state.focus_target = FocusTarget::Source;
@@ -173,13 +216,6 @@ impl UnarmedApp {
             KeyCode::Char('3') => {
                 self.state.focus_target = FocusTarget::Terminal;
             }
-            KeyCode::Tab => {
-                if event.modifiers.contains(KeyModifiers::SHIFT) {
-                    self.state.focus_target = self.state.focus_target.prev();
-                } else {
-                    self.state.focus_target = self.state.focus_target.next();
-                }
-            }
             KeyCode::Up => match self.state.focus_target {
                 FocusTarget::Source => {
                     self.state.source_scroll = self.state.source_scroll.saturating_sub(1);
@@ -188,7 +224,7 @@ impl UnarmedApp {
                     self.state.memory_scroll = self.state.memory_scroll.saturating_sub(1)
                 }
                 FocusTarget::Terminal => {
-                    self.state.terminal_scroll = self.state.memory_scroll.saturating_sub(1)
+                    self.state.terminal_scroll = self.state.terminal_scroll.saturating_sub(1)
                 }
                 _ => (),
             },
@@ -200,7 +236,7 @@ impl UnarmedApp {
                     self.state.memory_scroll = self.state.memory_scroll.saturating_add(1)
                 }
                 FocusTarget::Terminal => {
-                    self.state.terminal_scroll = self.state.memory_scroll.saturating_add(1)
+                    self.state.terminal_scroll = self.state.terminal_scroll.saturating_add(1)
                 }
                 _ => (),
             },
@@ -311,7 +347,12 @@ impl Widget for &UnarmedApp {
             Layout::vertical([Constraint::Percentage(50), Constraint::Percentage(50)])
                 .split(cpu_sourcemem[1]);
 
-        register_view::widget(snapshot.registers, snapshot.flags).render(cpu_sourcemem[0], buf);
+        register_view::widget(
+            self.state.focus_target == FocusTarget::Cpu,
+            snapshot.registers,
+            snapshot.cpsr,
+        )
+        .render(cpu_sourcemem[0], buf);
 
         source_view::widget(
             self.state.focus_target == FocusTarget::Source,
