@@ -11,6 +11,9 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
+//! The register view displays the current values of the 16 general registers,
+//! CPSR register, and the four flags.
+
 use emulator::cpu::cpsr::CPSR;
 use ratatui::{
     style::Stylize,
@@ -36,19 +39,19 @@ impl<'a> Widget for &RegisterView<'a> {
         for i in 0..16 {
             let row = match i {
                 11 => Line::from(vec![
-                    Span::from(String::from("R11 (FP) ")).bold(),
+                    "R11 (FP) ".bold(),
                     Span::from(format!("{:08x}", self.registers[11])),
                 ]),
                 13 => Line::from(vec![
-                    Span::from(String::from("R13 (SP) ")).bold(),
+                    "R13 (SP) ".bold(),
                     Span::from(format!("{:08x}", self.registers[13])),
                 ]),
                 14 => Line::from(vec![
-                    Span::from(String::from("R14 (LR) ")).bold(),
+                    "R14 (LR) ".bold(),
                     Span::from(format!("{:08x}", self.registers[14])),
                 ]),
                 15 => Line::from(vec![
-                    Span::from(String::from("R15 (PC) ")).bold(),
+                    "R15 (PC) ".bold(),
                     Span::from(format!("{:08x}", self.registers[15])),
                 ]),
                 _ => Line::from(vec![
@@ -59,14 +62,14 @@ impl<'a> Widget for &RegisterView<'a> {
             register_values.push(row);
         }
         register_values.push(Line::from(vec![
-            Span::from("CPSR     "),
+            "CPSR     ".bold(),
             Span::from(format!("{:08x}", **self.cpsr)),
         ]));
         register_values.push(Line::from(""));
         register_values.push(Line::from(vec![
-            Span::from(" N Z C V ").bold(),
+            "N Z C V ".bold(),
             Span::from(format!(
-                "{} {} {} {}",
+                "  {} {} {} {}",
                 self.cpsr.n() as u8,
                 self.cpsr.z() as u8,
                 self.cpsr.c() as u8,

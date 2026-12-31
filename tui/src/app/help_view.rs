@@ -11,6 +11,8 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
+//! The help view shows a single-line summary of keyboard controls for the current state.
+
 use emulator::EmuState;
 use ratatui::{
     layout::HorizontalAlignment,

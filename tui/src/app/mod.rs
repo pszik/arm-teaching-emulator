@@ -180,6 +180,9 @@ impl UnarmedApp {
                     self.state.focus_target = self.state.focus_target.next();
                 }
             }
+            KeyCode::BackTab => {
+                self.state.focus_target = self.state.focus_target.prev();
+            }
             KeyCode::Up => match self.state.focus_target {
                 FocusTarget::Source => {
                     self.state.source_scroll = self.state.source_scroll.saturating_sub(1);

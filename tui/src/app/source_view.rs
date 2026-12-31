@@ -11,6 +11,9 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
+//! The source view displays the source text of the current program, and indicates the line
+//! corresponding to the current PC value.
+
 use ratatui::{
     layout::Constraint,
     style::Style,

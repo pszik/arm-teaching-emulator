@@ -11,6 +11,8 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
+//! The memory view displays the values of all bytes in memory.
+
 use emulator::memory::Memory;
 use ratatui::{
     layout::Constraint,
