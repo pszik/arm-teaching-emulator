@@ -54,9 +54,13 @@ fn compute_layout(
         match item.inner {
             ParsedItem::Label(lbl) => {
                 if symbols.contains_key(&lbl) {
+                    let addr = symbols[&lbl];
                     return Err(vec![Spanned {
                         span: item.span,
-                        inner: AsmErr::DuplicateLabel { name: lbl },
+                        inner: AsmErr::DuplicateLabel {
+                            name: lbl,
+                            previous_def: line_index.line_col(addr).0,
+                        },
                     }]);
                 }
                 symbols.insert(lbl, current_address);
@@ -182,10 +186,15 @@ fn replace_labels(
                 inner: ParsedItem::Instr(replaced_item),
             });
         } else if let ParsedItem::Directive(Directive::LabelPlaceholder(lbl)) = &item.inner {
-            let addr = symbols[lbl];
+            let Some(addr) = symbols.get(lbl) else {
+                return Err(Spanned {
+                    span: item.span,
+                    inner: AsmErr::UndefinedLabel { name: lbl.clone() },
+                });
+            };
             new_items.push(Spanned {
                 span: item.span,
-                inner: ParsedItem::Directive(Directive::Defw(vec![addr])),
+                inner: ParsedItem::Directive(Directive::Defw(vec![*addr])),
             });
         } else {
             new_items.push(item.clone());

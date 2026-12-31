@@ -16,7 +16,7 @@ mod app;
 use app::UnarmedApp;
 use ariadne::{Label, Report, ReportKind, Source};
 use clap::Parser;
-use common::{Spanned, asm_errors::*};
+use common::{Spanned, asm_errors::*, isa::Shift};
 use emulator::ArmEmulator;
 use regex::Regex;
 use std::process::exit;
@@ -179,10 +179,11 @@ fn report_error(filename: &str, program_text: &str, error: Spanned<AsmErr>) -> s
                 report = report.with_help(format!("Did you mean '{}'?", suggestions[0]));
             }
         }
-        AsmErr::DuplicateLabel { name } => {
+        AsmErr::DuplicateLabel { name, previous_def } => {
             report = report
                 .with_message(format!("Label '{name}' was already defined"))
                 .with_label(Label::new((filename, span)))
+                .with_note(format!("Previous definition on line {previous_def}"))
         }
         AsmErr::UndefinedLabel { name } => {
             report = report
@@ -190,11 +191,29 @@ fn report_error(filename: &str, program_text: &str, error: Spanned<AsmErr>) -> s
                 .with_label(Label::new((filename, span)))
         }
         AsmErr::ProgramTooLarge => {
-            report = report.with_message("assembled program would be too large to fit in memory")
+            report = report.with_message("Assembled program would be too large to fit in memory")
         }
         AsmErr::SyntaxError { error: error_txt } => {
             report = report.with_message("Syntax error");
             report = report.with_label(Label::new((filename, span)).with_message(error_txt));
+        }
+        AsmErr::UnencodableImmediate { imm } => {
+            report = report
+                .with_message(format!("Unencodable immediate value {imm}"))
+                .with_label(Label::new((filename, span)))
+                .with_help(format!("Replace with LDR Rd, ={imm}"));
+        }
+        AsmErr::ShiftTooLarge { shift } => {
+            let max_size = match shift {
+                Shift::lsl(_) => 31,
+                Shift::lsr(_) => 32,
+                Shift::asr(_) => 32,
+                Shift::ror(_) => 31,
+                Shift::rrx => 0,
+            };
+            report = report.with_message("Shift size too large").with_label(
+                Label::new((filename, span)).with_message(format!("max shift size is {max_size}")),
+            );
         }
         AsmErr::EncodingError(txt) => {
             report = report.with_message("Encoding error");
