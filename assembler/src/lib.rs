@@ -59,7 +59,7 @@ fn compute_layout(
                         span: item.span,
                         inner: AsmErr::DuplicateLabel {
                             name: lbl,
-                            previous_def: line_index.line_col(addr).0,
+                            previous_def: addr,
                         },
                     }]);
                 }

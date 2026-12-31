@@ -12,7 +12,6 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 use crate::{Spanned, isa::Shift};
-use std::{error::Error, fmt::Display};
 
 /// A [std::result::Result] with [AsmErr] as the error type.
 pub type AsmResult<T> = Result<T, AsmErr>;
@@ -28,7 +27,7 @@ pub enum AsmErr {
         mnemonic: String,
         suggestions: Vec<String>,
     },
-    /// A list of errors returned by the parser.
+    /// An error returned by the parser.
     SyntaxError { error: String },
     /// Returned when a label is defined twice.
     DuplicateLabel { name: String, previous_def: u32 },

@@ -48,9 +48,8 @@ pub fn parse_program(program_text: &str) -> Result<ParseResult, AsmErrors> {
     let asm = assembly_file().parse(input).into_result().map_err(|es| {
         es.into_iter()
             .map(|e| {
-                let (line, col) = line_index.line_col(e.span().start() as u32);
                 let err = AsmErr::SyntaxError {
-                    error: format!("line {line}, col {col}: {}", e.reason()),
+                    error: e.reason().to_string(),
                 };
                 common::Spanned {
                     span: (e.span().start(), e.span().end()),
