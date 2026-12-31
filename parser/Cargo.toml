@@ -1,8 +1,13 @@
 [package]
 name = "parser"
 edition = "2024"
+authors = ["Ian Knight <ian.knight2@nottingham.ac.uk>"]
 version.workspace = true
-authors.workspace = true
+readme.workspace = true 
+license-file.workspace = true
+
+description = "Parser for UNARMEd assembly files"
+documentation = "https://pszik.github.io/arm-teaching-emulator/parser"
 
 [dependencies]
 chumsky = "0.14.2"
@@ -10,4 +15,4 @@ common = { path = "../common/" }
 logos = "0.16.2"
 
 [dev-dependencies]
-rstest = { workspace = true }
+rstest.workspace = true

@@ -4,8 +4,13 @@ members = ["assembler", "common", "emulator", "parser", "tui"]
 
 [workspace.package]
 version = "0.1.0"
-authors = ["Ian Knight <ian.knight2@nottingham.ac.uk>"]
+readme = "README.md"
+license-file = "LICENSE.md"
 
 [workspace.dependencies]
 rstest = "0.29.1"
 
+[profile.release]
+opt-level = 2
+strip = "debuginfo"
+lto = "thin"
