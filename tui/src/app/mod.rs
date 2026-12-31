@@ -224,7 +224,7 @@ impl UnarmedApp {
                     self.state.memory_scroll = self.state.memory_scroll.saturating_sub(1)
                 }
                 FocusTarget::Terminal => {
-                    self.state.terminal_scroll = self.state.memory_scroll.saturating_sub(1)
+                    self.state.terminal_scroll = self.state.terminal_scroll.saturating_sub(1)
                 }
                 _ => (),
             },
@@ -236,7 +236,7 @@ impl UnarmedApp {
                     self.state.memory_scroll = self.state.memory_scroll.saturating_add(1)
                 }
                 FocusTarget::Terminal => {
-                    self.state.terminal_scroll = self.state.memory_scroll.saturating_add(1)
+                    self.state.terminal_scroll = self.state.terminal_scroll.saturating_add(1)
                 }
                 _ => (),
             },
