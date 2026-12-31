@@ -65,6 +65,10 @@ fn compute_layout(
                 current_address =
                     advance_address(current_address, 4, memsize).map_err(|e| vec![e])?;
             }
+            ParsedItem::Directive(Directive::LabelPlaceholder(_)) => {
+                current_address =
+                    advance_address(current_address, 4, memsize).map_err(|e| vec![e])?;
+            }
             ParsedItem::Directive(Directive::Defb(bytes)) => {
                 current_address = advance_address(current_address, bytes.len() as u32, memsize)
                     .map_err(|e| vec![e])?;
@@ -175,20 +179,22 @@ fn replace_labels(
 ) -> SpannedAsmResult<Vec<Spanned<ParsedItem>>> {
     let mut new_items = Vec::new();
     for item in items {
-        if let ParsedItem::Instr(instr) = &item.inner {
-            let replaced_item = replace_label(symbols, addr, instr, item.span)?;
-            new_items.push(Spanned {
-                span: item.span,
-                inner: ParsedItem::Instr(replaced_item),
-            });
-        } else if let ParsedItem::Directive(Directive::LabelPlaceholder(lbl)) = &item.inner {
-            let addr = symbols[lbl];
-            new_items.push(Spanned {
-                span: item.span,
-                inner: ParsedItem::Directive(Directive::Defw(vec![addr])),
-            });
-        } else {
-            new_items.push(item.clone());
+        match &item.inner {
+            ParsedItem::Instr(instr) => {
+                let replaced_item = replace_label(symbols, addr, instr, item.span)?;
+                new_items.push(Spanned {
+                    span: item.span,
+                    inner: ParsedItem::Instr(replaced_item),
+                });
+            }
+            ParsedItem::Directive(Directive::LabelPlaceholder(lbl)) => {
+                let addr = symbols[lbl];
+                new_items.push(Spanned {
+                    span: item.span,
+                    inner: ParsedItem::Directive(Directive::Defw(vec![addr])),
+                });
+            }
+            _ => new_items.push(item.clone()),
         }
     }
 
@@ -352,7 +358,8 @@ pub fn assemble_program<'src>(
     memsize: u32,
 ) -> Result<ProgramData<'src>, AsmErrors> {
     let ParseResult { items, lines } = parser::parse_program(program_text)?;
-    let layout = compute_layout(resolve_pseudos(items), memsize, &lines)?;
+    let items1 = resolve_pseudos(items);
+    let layout = compute_layout(items1, memsize, &lines)?;
     let image = produce_code(&layout).map_err(|e| vec![e])?;
     Ok(ProgramData {
         image,
