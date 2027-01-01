@@ -36,7 +36,7 @@ fn is_terminal_key(code: KeyCode) -> bool {
     }
     match code.as_char() {
         None => false,
-        Some(c) => c >= ' ' && c <= '~',
+        Some(c) => (' '..='~').contains(&c),
     }
 }
 
