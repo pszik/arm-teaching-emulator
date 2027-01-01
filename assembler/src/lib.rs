@@ -96,10 +96,6 @@ fn compute_layout(
                         advance_address(current_address, 1, memsize).map_err(|e| vec![e])?;
                 }
             }
-            ParsedItem::PseudoInstr(PseudoInstr {
-                cc: _,
-                op: PseudoOp::Nop,
-            }) => (),
             ParsedItem::PseudoInstr(_) => {
                 current_address =
                     advance_address(current_address, 4, memsize).map_err(|e| vec![e])?;
