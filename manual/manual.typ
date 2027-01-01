@@ -137,7 +137,7 @@ flags and the instruction will only execute if the flags have the correct values
     `PL`, "Non-negative", `!N`,
     `VS`, "Overflow", `V`,
     `VC`, "No overflow", `!V`,
-    `HI`, "Higher (unsigned)", `C & !V`,
+    `HI`, "Higher (unsigned)", `C & !Z`,
     `LS`, "Lower or same (unsigned)", `!C | Z`,
     `LE`, "Less than or equal", `Z | (N != V)`,
     `LT`, "Less than", `N != V`,
@@ -313,12 +313,13 @@ operations available.
   ),
 ) <tab:block-data-transfer>
 
-== Pseudo-operations
-These operations are not real ARM instructions, but are operations that are commonly
-needed when programming. The assembler will convert them into real instructions.
+== Pseudo-instructions
+These instruction are not real ARM instructions, but are operations that are commonly
+needed when programming. The assembler will convert them into real instructions. The supported
+pseudo-instructions are listed in @tab:pseudo-instructions.
 
 #figure(
-  caption: "Pseudo-operations",
+  caption: "Pseudo-instructions",
   placement: bottom,
   table(
     columns: (auto, auto),
@@ -334,7 +335,7 @@ needed when programming. The assembler will convert them into real instructions.
     `CMP Rn, #-n`, [Converts to `CMN Rn, #(n-1)`],
     bottomrule(),
   ),
-) <tab:pseudo-operations>
+) <tab:pseudo-instructions>
 
 == Assembler directives
 Directives do not generate actual instructions. Instead, they affect the memory layout
@@ -363,3 +364,32 @@ but does not accept strings.
     bottomrule(),
   ),
 ) <tab:directives>
+
+== Software interrupts
+Software interrupts allow the emulator to perform I/O. On a real system these would use
+platform-specific system calls. In UNARMEd we use five simple software interrupts, described
+in @tab:software-interrupts.
+
+Note that `SWI 1` will only read printable ASCII characters (i.e. codes 32--126 inclusive), or
+the newline character 10. Any other inputs will be ignored.
+
+#figure(
+  caption: "Software interrupts",
+  placement: bottom,
+  table(
+    columns: (auto, auto),
+    align: (top + left, left),
+    toprule(),
+    table.header([*Interrupt*], [*Effect*]),
+    midrule(),
+    // interrupts,
+    `SWI 0`, [Interpret the least-significant byte of `R0` as an ASCII character and print it to the terminal],
+    `SWI 1`, [Read an ASCII character from the terminal and store it in `R0`],
+    `SWI 2`, [Halt the emulator],
+    `SWI 3`,
+    [Interpret the value of `R0` as the address of a null-terminated string, and print that string to the terminal],
+
+    `SWI 4`, [Interpret the value of `R0` as a signed 32-bit integer and print it to the terminal],
+    bottomrule(),
+  ),
+) <tab:software-interrupts>
