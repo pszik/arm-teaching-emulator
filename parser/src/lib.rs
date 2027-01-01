@@ -239,7 +239,7 @@ asm_parser!(assembly_line -> Vec<chumsky::prelude::Spanned<ParsedItem>> {
 asm_parser!(pub assembly_file -> Vec<chumsky::prelude::Spanned<ParsedItem>> {
     newlines()
         .ignore_then(
-            assembly_line().foldl(assembly_line().repeated(), |lines, line| [lines, line].concat())
+            assembly_line().foldl(assembly_line().repeated(), |mut lines, line| {lines.extend(line); lines})
         )
         .then_ignore(newlines())
         .then_ignore(end())

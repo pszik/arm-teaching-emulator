@@ -14,7 +14,7 @@
 mod app;
 
 use app::UnarmedApp;
-use ariadne::{Label, Report, ReportKind, Source};
+use ariadne::{Config, Label, Report, ReportKind, Source};
 use clap::Parser;
 use common::{Spanned, asm_errors::*, isa::Shift};
 use emulator::ArmEmulator;
@@ -168,7 +168,8 @@ fn main() -> std::io::Result<()> {
 
 fn report_error(filename: &str, program_text: &str, error: Spanned<AsmErr>) -> std::io::Result<()> {
     let span = error.span.0..error.span.1;
-    let mut report = Report::build(ReportKind::Error, (filename, span.clone()));
+    let mut report = Report::build(ReportKind::Error, (filename, span.clone()))
+        .with_config(Config::default().with_index_type(ariadne::IndexType::Byte));
     match error.inner {
         AsmErr::UnknownMnemonic {
             mnemonic,
@@ -216,7 +217,7 @@ fn report_error(filename: &str, program_text: &str, error: Spanned<AsmErr>) -> s
         }
         AsmErr::EncodingError(txt) => {
             report = report.with_message("Encoding error");
-            report = report.with_note(txt);
+            report = report.with_label(Label::new((filename, span)).with_message(txt));
         }
     }
 
