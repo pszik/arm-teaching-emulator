@@ -36,7 +36,7 @@ fn is_terminal_key(code: KeyCode) -> bool {
     }
     match code.as_char() {
         None => false,
-        Some(c) => (c as u8) >= 32 && (c as u8) < 127,
+        Some(c) => c >= ' ' && c <= '~',
     }
 }
 
