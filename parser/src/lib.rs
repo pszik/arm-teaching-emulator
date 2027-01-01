@@ -48,12 +48,11 @@ pub fn parse_program(program_text: &str) -> Result<ParseResult, AsmErrors> {
     let asm = assembly_file().parse(input).into_result().map_err(|es| {
         es.into_iter()
             .map(|e| {
-                let (line, col) = line_index.line_col(e.span().start() as u32);
                 let err = AsmErr::SyntaxError {
-                    error: format!("line {line}, col {col}: {}", e.reason()),
+                    error: e.reason().to_string(),
                 };
                 common::Spanned {
-                    span: (e.span().start() as u32, e.span().end() as u32),
+                    span: (e.span().start(), e.span().end()),
                     inner: err,
                 }
             })
@@ -63,7 +62,7 @@ pub fn parse_program(program_text: &str) -> Result<ParseResult, AsmErrors> {
     let items = asm
         .into_iter()
         .map(|it| common::Spanned {
-            span: (it.span.start() as u32, it.span.end() as u32),
+            span: (it.span.start(), it.span.end()),
             inner: it.inner,
         })
         .collect();
@@ -214,9 +213,7 @@ asm_parser!(pub directive -> chumsky::prelude::Spanned<ParsedItem> {
 });
 
 asm_parser!(pub label_decl -> chumsky::prelude::Spanned<ParsedItem> {
-    select! { AsmToken::Ident(lbl) => lbl }
-        .from_str()
-        .unwrapped()
+    select! { AsmToken::Ident(lbl) => String::from(lbl) }
         .then_ignore(just(AsmToken::Colon))
         .then_ignore(newlines())
         .map(ParsedItem::Label)
@@ -231,10 +228,19 @@ asm_parser!(pub pseudo_instr -> chumsky::prelude::Spanned<ParsedItem> {
         .spanned()
 });
 
+asm_parser!(assembly_line -> Vec<chumsky::prelude::Spanned<ParsedItem>> {
+    let file_elem = choice((directive(), instr(), pseudo_instr()));
+    label_decl().or_not().then(file_elem).map(|(lbl,elem)| match lbl {
+        Some(lbl) => vec![lbl, elem],
+        None => vec![elem]
+    })
+});
+
 asm_parser!(pub assembly_file -> Vec<chumsky::prelude::Spanned<ParsedItem>> {
-    let file_elem = choice((directive(), instr(), pseudo_instr(), label_decl()));
     newlines()
-        .ignore_then(file_elem.repeated().at_least(1).collect::<Vec<_>>())
+        .ignore_then(
+            assembly_line().foldl(assembly_line().repeated(), |mut lines, line| {lines.extend(line); lines})
+        )
         .then_ignore(newlines())
         .then_ignore(end())
 });

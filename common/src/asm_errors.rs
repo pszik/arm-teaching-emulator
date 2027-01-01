@@ -11,8 +11,7 @@
 // You should have received a copy of the GNU General Public License along with arm-teaching-emulator.
 // If not, see <https://www.gnu.org/licenses/>.
 
-use crate::Spanned;
-use std::{error::Error, fmt::Display};
+use crate::{Spanned, isa::Shift};
 
 /// A [std::result::Result] with [AsmErr] as the error type.
 pub type AsmResult<T> = Result<T, AsmErr>;
@@ -28,12 +27,16 @@ pub enum AsmErr {
         mnemonic: String,
         suggestions: Vec<String>,
     },
-    /// A list of errors returned by the parser.
+    /// An error returned by the parser.
     SyntaxError { error: String },
     /// Returned when a label is defined twice.
-    DuplicateLabel { name: String },
+    DuplicateLabel { name: String, previous_def: u32 },
     /// Returned if an instruction references a label that hasn't been defined.
     UndefinedLabel { name: String },
+    /// Returned if an immediate operand cannot be encoded properly.
+    UnencodableImmediate { imm: u32 },
+    /// Returned if the program requests a shift that is too large.
+    ShiftTooLarge { shift: Shift },
     /// Returned when the encoder encounters an instruction form it can't encode.
     EncodingError(String),
     /// Returned when the assembled program becomes too large for the emulator's memory.
@@ -41,31 +44,3 @@ pub enum AsmErr {
 }
 
 pub type AsmErrors = Vec<Spanned<AsmErr>>;
-
-impl Display for AsmErr {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            AsmErr::UnknownMnemonic {
-                mnemonic,
-                suggestions,
-            } => {
-                if suggestions.is_empty() {
-                    write!(f, "'{mnemonic}' is not a recognised instruction")
-                } else {
-                    write!(
-                        f,
-                        "'{mnemonic}' is not a recognised instruction, did you mean '{}'?",
-                        suggestions[0]
-                    )
-                }
-            }
-            AsmErr::SyntaxError { error } => write!(f, "syntax error: {error}"),
-            AsmErr::DuplicateLabel { name } => write!(f, "label '{name}' was already defined"),
-            AsmErr::UndefinedLabel { name } => write!(f, "label '{name}' has not been defined"),
-            AsmErr::EncodingError(err) => write!(f, "{err}"),
-            AsmErr::ProgramTooLarge => write!(f, "program is too large to fit in memory"),
-        }
-    }
-}
-
-impl Error for AsmErr {}

@@ -182,7 +182,7 @@ fn swi(value: u32) -> Instr {
 fn assert_encodes(instr: Instr, expected: u32) {
     let got = instr
         .encode()
-        .unwrap_or_else(|e| panic!("{instr:?} failed to encode: {e}"));
+        .unwrap_or_else(|_| panic!("{instr:?} failed to encode"));
     assert_eq!(
         format!("{expected:#010x}"),
         format!("{got:#010x}"),

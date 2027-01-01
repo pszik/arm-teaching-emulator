@@ -14,7 +14,9 @@
 mod app;
 
 use app::UnarmedApp;
+use ariadne::{Config, Label, Report, ReportKind, Source};
 use clap::Parser;
+use common::{Spanned, asm_errors::*, isa::Shift};
 use emulator::ArmEmulator;
 use regex::Regex;
 use std::process::exit;
@@ -140,15 +142,13 @@ fn main() -> std::io::Result<()> {
         exit(1);
     };
 
-    let program_text = std::fs::read_to_string(args.asm_file)?;
+    let program_text = std::fs::read_to_string(&args.asm_file)?;
     let program_data = match assembler::assemble_program(&program_text, memsize) {
         Ok(program_data) => program_data,
-        Err(es) => {
-            println!("There were assembly errors:");
-            println!();
-            es.iter().for_each(|e| {
-                println!("{e}");
-            });
+        Err(errors) => {
+            for error in errors {
+                report_error(&args.asm_file, &program_text, error)?;
+            }
             exit(1);
         }
     };
@@ -164,4 +164,64 @@ fn main() -> std::io::Result<()> {
     }
 
     ratatui::run(|terminal| UnarmedApp::new(emulator, clock_speed).run(terminal))
+}
+
+fn report_error(filename: &str, program_text: &str, error: Spanned<AsmErr>) -> std::io::Result<()> {
+    let span = error.span.0..error.span.1;
+    let mut report = Report::build(ReportKind::Error, (filename, span.clone()))
+        .with_config(Config::default().with_index_type(ariadne::IndexType::Byte));
+    match error.inner {
+        AsmErr::UnknownMnemonic {
+            mnemonic,
+            suggestions,
+        } => {
+            report = report.with_message(format!("'{mnemonic}' is not a recognised mnemonic"));
+            if !suggestions.is_empty() {
+                report = report.with_help(format!("Did you mean '{}'?", suggestions[0]));
+            }
+        }
+        AsmErr::DuplicateLabel { name, previous_def } => {
+            report = report
+                .with_message(format!("Label '{name}' was already defined"))
+                .with_label(Label::new((filename, span)))
+                .with_note(format!("Previous definition on line {}", previous_def + 1))
+        }
+        AsmErr::UndefinedLabel { name } => {
+            report = report
+                .with_message(format!("Undefined label '{name}'"))
+                .with_label(Label::new((filename, span)))
+        }
+        AsmErr::ProgramTooLarge => {
+            report = report.with_message("Assembled program would be too large to fit in memory")
+        }
+        AsmErr::SyntaxError { error: error_txt } => {
+            report = report.with_message("Syntax error");
+            report = report.with_label(Label::new((filename, span)).with_message(error_txt));
+        }
+        AsmErr::UnencodableImmediate { imm } => {
+            report = report
+                .with_message(format!("Unencodable immediate value {imm}"))
+                .with_label(Label::new((filename, span)))
+        }
+        AsmErr::ShiftTooLarge { shift } => {
+            let max_size = match shift {
+                Shift::lsl(_) => 31,
+                Shift::lsr(_) => 32,
+                Shift::asr(_) => 32,
+                Shift::ror(_) => 31,
+                Shift::rrx => 0,
+            };
+            report = report.with_message("Shift size too large").with_label(
+                Label::new((filename, span)).with_message(format!("max shift size is {max_size}")),
+            );
+        }
+        AsmErr::EncodingError(txt) => {
+            report = report.with_message("Encoding error");
+            report = report.with_label(Label::new((filename, span)).with_message(txt));
+        }
+    }
+
+    report
+        .finish()
+        .eprint((filename, Source::from(program_text)))
 }

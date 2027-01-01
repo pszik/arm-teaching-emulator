@@ -51,9 +51,7 @@ impl Encodable for Shift {
         match self {
             Shift::lsl(ShiftSize::Imm(n)) => {
                 if *n > 31 {
-                    Err(AsmErr::EncodingError(String::from(
-                        "maximum immediate shift size for LSL is 31",
-                    )))
+                    Err(AsmErr::ShiftTooLarge { shift: *self })
                 } else {
                     Ok((*n as u32) << 3)
                 }
@@ -62,24 +60,18 @@ impl Encodable for Shift {
                 0 => Ok(0), // encoded as lsl #0
                 1..=31 => Ok((*n as u32) << 3 | 0b010),
                 32 => Ok(0b010), // encoded as lsr #0
-                _ => Err(AsmErr::EncodingError(String::from(
-                    "maximum immediate shift size for LSR is 32",
-                ))),
+                _ => Err(AsmErr::ShiftTooLarge { shift: *self }),
             },
             Shift::asr(ShiftSize::Imm(n)) => match n {
                 0 => Ok(0), // encoded as lsl #0
                 1..=31 => Ok((*n as u32) << 3 | 0b100),
                 32 => Ok(0b100), // encoded as asr #0
-                _ => Err(AsmErr::EncodingError(String::from(
-                    "maximum immediate shift size for ASR is 32",
-                ))),
+                _ => Err(AsmErr::ShiftTooLarge { shift: *self }),
             },
             Shift::ror(ShiftSize::Imm(n)) => match n {
                 0 => Ok(0), // encoded as lsl #0
                 1..=31 => Ok((*n as u32) << 3 | 0b110),
-                _ => Err(AsmErr::EncodingError(String::from(
-                    "maximum immediate shift size for ROR is 31",
-                ))),
+                _ => Err(AsmErr::ShiftTooLarge { shift: *self }),
             },
             Shift::lsl(ShiftSize::Reg(r)) => Ok((r.encode()? << 4) | 0b0001),
             Shift::lsr(ShiftSize::Reg(r)) => Ok((r.encode()? << 4) | 0b0011),
@@ -101,9 +93,7 @@ impl Encodable for Operand {
                     }
                 }
 
-                Err(AsmErr::EncodingError(format!(
-                    "immediate value {n} cannot be encoded"
-                )))
+                Err(AsmErr::UnencodableImmediate { imm: *n })
             }
             Operand::Reg(r) => r.encode(),
             Operand::RegShift(r, sh) => Ok(r.encode()? | (sh.encode()? << 4)),
